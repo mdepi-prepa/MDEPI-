@@ -3,6 +3,7 @@
 // ne fait que lire et écrire.
 import { createClient } from '@supabase/supabase-js';
 import { serieDe, imagesUtilisees, nomImageStockage, renommerImages } from '../lib/qcm.js';
+import { SOURCES_PROMO, programmePour } from '../lib/items.js';
 
 const DEJA_COMMENCE = 'Des étudiants ont déjà commencé cette épreuve : on ne peut plus ajouter ni retirer de question (les corrections restent modifiables).';
 
@@ -441,6 +442,41 @@ export function creerBackendSupabase(url, cleAnon) {
       if (!fiche.chemin) return; // fiche LiSA : pas de fichier
       const { error } = await sb.storage.from('documents').remove([fiche.chemin]);
       if (error) console.warn('Fichier non supprimé du stockage :', error.message);
+    },
+    // ---------- EDN Tracker ----------
+    // Base pas encore mise à jour (tables absentes) : listes vides plutôt qu'une erreur.
+    // Liste d'une promo (la D1 et la D4 reprennent des matières des listes D2 et D3).
+    async itemsProgramme(promo) {
+      const sources = Object.keys(SOURCES_PROMO[promo] || {});
+      if (!sources.length) return [];
+      const r = await toutLireBrut(() =>
+        sb.from('items_programme').select('id,promo,matiere,ordre,numero,cle,nom,priorite,college,ete,note').in('promo', sources).order('promo').order('ordre')
+      );
+      if (r.error && /items_programme/.test(r.error.message || '') && /exist|schema cache/i.test(r.error.message || '')) return [];
+      return programmePour(promo, verifier(r));
+    },
+    async mesRevisions() {
+      const r = await toutLireBrut(() => sb.from('revisions_items').select('cle,j0,j7,j30,j0_fait,j7_fait,j30_fait,supp').order('cle'));
+      if (r.error && /revisions_items/.test(r.error.message || '') && /exist|schema cache/i.test(r.error.message || '')) return [];
+      return verifier(r);
+    },
+    async enregistrerRevision(rev) {
+      const { cle, j0, j7, j30, j0_fait, j7_fait, j30_fait, supp } = rev;
+      verifier(await sb.from('revisions_items').upsert({ cle, j0, j7, j30, j0_fait, j7_fait, j30_fait, supp: supp || 0, maj: new Date().toISOString() }, { onConflict: 'user_id,cle' }));
+    },
+    async supprimerRevision(cle) {
+      verifier(await sb.from('revisions_items').delete().eq('cle', cle));
+    },
+    // Nouvelle liste d'une promo (import Excel) : remplace l'ancienne d'un coup.
+    async remplacerProgramme(promo, items) {
+      const lignes = items.map(({ matiere, numero, cle, nom, priorite, college, ete, note }, ordre) => ({ matiere, numero, cle, nom, priorite, college, ete: !!ete, note: note || '', ordre }));
+      verifier(await sb.rpc('remplacer_programme', { p_promo: promo, p_items: lignes }));
+      return lignes.length;
+    },
+    async couvertureItems(promo) {
+      const lignes = verifier(await sb.rpc('couverture_items', { p_promo: promo })) || [];
+      const total = lignes.find((l) => l.cle === '*');
+      return { etudiants: Number(total?.j0 || 0), parCle: lignes.filter((l) => l.cle !== '*').map((l) => ({ cle: l.cle, j0: Number(l.j0), j30: Number(l.j30) })) };
     },
     async publierAnnonce(texte, promos) {
       return verifier(await sb.from('annonces').insert({ texte, promos }).select().single());

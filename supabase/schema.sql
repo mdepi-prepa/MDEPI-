@@ -1045,3 +1045,97 @@ create policy fiches_fichiers_lecture on storage.objects for select to authentic
   using (bucket_id = 'documents' and (storage.foldername(name))[1] = 'fiches' and exists (
     select 1 from public.fiches f
     where f.chemin = storage.objects.name and public.peut_voir_fiche(f.promos)));
+
+-- ---------------------------------------------------------------------
+-- EDN Tracker : liste des items du programme MDEPi par promo (importée
+-- depuis l'Excel « Listing items » dans le back-office) et révisions J0,
+-- J7, J30 de chaque étudiant. Une révision est rangée par « clé » d'item
+-- (le n° d'item en général) : un item listé dans deux matières n'est révisé
+-- qu'une fois, et réimporter la liste ne fait rien perdre aux étudiants.
+-- ---------------------------------------------------------------------
+create table if not exists public.items_programme (
+  id uuid primary key default gen_random_uuid(),
+  promo text not null check (promo in ('D1','D2','D3','D4')),
+  matiere text not null,
+  ordre integer not null default 0,
+  numero text not null default '',               -- tel qu'écrit : « 152 », « 97 / 98 », « HC »
+  cle text not null,                             -- « 152 », « 45-mucoviscidose », « hc-oxygenotherapie »
+  nom text not null,
+  priorite text not null default '' check (priorite in ('','imp','poss','coll')),
+  college text not null default '',              -- « à faire sur le collège de … »
+  ete boolean not null default false,            -- colonne « Été » de l'Excel
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists items_programme_promo_idx on public.items_programme (promo, ordre);
+alter table public.items_programme enable row level security;
+
+-- Qui lit une ligne de la liste ? L'équipe, la promo de la liste, et
+-- (décision du 30/11/2026) la D1 pour Cardio et Neuro de la liste D2, la D4
+-- pour les listes D2 et D3. Même règle que SOURCES_PROMO (src/lib/items.js).
+create or replace function public.item_programme_visible(p_promo text, p_matiere text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.est_equipe() or coalesce(
+    (select p_promo = m.promo
+         or (m.promo = 'D1' and p_promo = 'D2' and lower(trim(p_matiere)) in ('cardio', 'neuro'))
+         or (m.promo = 'D4' and p_promo in ('D2', 'D3'))
+     from (select (public.mon_profil()).promo) as m(promo)), false)
+$$;
+revoke execute on function public.item_programme_visible(text, text) from public, anon;
+grant execute on function public.item_programme_visible(text, text) to authenticated;
+
+drop policy if exists items_programme_lecture on public.items_programme;
+create policy items_programme_lecture on public.items_programme for select to authenticated
+  using (public.item_programme_visible(promo, matiere));
+drop policy if exists items_programme_equipe on public.items_programme;
+create policy items_programme_equipe on public.items_programme for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+create table if not exists public.revisions_items (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  cle text not null,
+  j0 date, j7 date, j30 date,                     -- dates prévues
+  j0_fait date, j7_fait date, j30_fait date,      -- dates où la révision a été faite
+  supp integer not null default 0 check (supp >= 0), -- révisions supplémentaires après J30
+  maj timestamptz not null default now(),
+  primary key (user_id, cle)
+);
+alter table public.revisions_items enable row level security;
+-- Outil personnel : chacun ne lit et n'écrit que ses propres révisions.
+drop policy if exists revisions_items_perso on public.revisions_items;
+create policy revisions_items_perso on public.revisions_items for all to authenticated
+  using (user_id = auth.uid() and public.est_actif())
+  with check (user_id = auth.uid() and public.est_actif());
+
+-- Remplace d'un coup la liste d'une promo (import Excel du back-office).
+create or replace function public.remplacer_programme(p_promo text, p_items jsonb)
+returns integer language plpgsql security invoker set search_path = public as $$
+declare n integer;
+begin
+  if not public.est_equipe() then raise exception 'Réservé à l''équipe MDEPi'; end if;
+  delete from public.items_programme where promo = p_promo;
+  insert into public.items_programme (promo, matiere, ordre, numero, cle, nom, priorite, college, ete, note)
+    select p_promo, x.matiere, x.ordre, coalesce(x.numero, ''), x.cle, x.nom, coalesce(x.priorite, ''), coalesce(x.college, ''), coalesce(x.ete, false), coalesce(x.note, '')
+    from jsonb_to_recordset(p_items) as x(matiere text, ordre integer, numero text, cle text, nom text, priorite text, college text, ete boolean, note text);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.remplacer_programme(text, jsonb) from public, anon;
+grant execute on function public.remplacer_programme(text, jsonb) to authenticated;
+
+-- Pour l'équipe : combien d'étudiants de la promo ont fait la J0 / la J30 de
+-- chaque item (chiffres globaux, sans nom). La ligne « * » donne, dans j0,
+-- le nombre d'étudiants actifs de la promo.
+create or replace function public.couverture_items(p_promo text)
+returns table (cle text, j0 bigint, j30 bigint)
+language sql stable security definer set search_path = public as $$
+  with e as (select id from public.profils where actif and role = 'etudiant' and promo = p_promo)
+  select '*'::text, (select count(*) from e), 0::bigint where public.est_equipe()
+  union all
+  select r.cle, count(*) filter (where r.j0_fait is not null), count(*) filter (where r.j30_fait is not null)
+  from public.revisions_items r join e on e.id = r.user_id
+  where public.est_equipe()
+  group by r.cle
+$$;
+revoke execute on function public.couverture_items(text) from public, anon;
+grant execute on function public.couverture_items(text) to authenticated;

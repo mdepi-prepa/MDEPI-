@@ -24,5 +24,8 @@ export const icones = {
   reglages: (t) => svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', t),
   outils: (t) => svg('<path d="M4 6h16M4 12h16M4 18h10"/>', t),
   plus: (t) => svg('<path d="M12 5v14M5 12h14"/>', t, 2),
+  coche: (t) => svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', t, 2.2),
+  menu: (t) => svg('<path d="M4 6h16M4 12h16M4 18h16"/>', t, 2),
+  tracker: (t) => svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 14l1.5 1.5L12 13M14.5 8.5H17M14.5 14.5H17"/>', t),
   fermer: (t) => svg('<path d="M6 6l12 12M18 6L6 18"/>', t, 2),
 };

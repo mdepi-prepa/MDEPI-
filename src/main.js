@@ -3,7 +3,7 @@ import './styles.css';
 import { creerBackend } from './data/index.js';
 import { html } from './lib/html.js';
 import { icones } from './lib/icones.js';
-import { logoComplet } from './lib/logo.js';
+import { logoCompact, logoSymbole } from './lib/logo.js';
 import { couleurPromo } from './lib/promos.js';
 import { estEquipe } from './lib/acces.js';
 import { vueConnexion } from './views/connexion.js';
@@ -26,6 +26,8 @@ import { arreterFiles, erreurReseau } from './lib/envoi.js';
 import { vueAdminQcm, vueAdminCorrige, vueAdminResultats, vueAdminCopie, vueAdminQroc } from './views/admin/qcm.js';
 import { vueAdminSaisie } from './views/admin/saisie.js';
 import { vueProgres } from './views/progres.js';
+import { vueItems, vueItemsMatieres, vueItemsMatiere, vueItemsChercher, vueItem } from './views/items.js';
+import { vueAdminItems } from './views/admin/items.js';
 
 // Table des écrans : #/chemin → fonction d'affichage.
 const ROUTES = [
@@ -43,6 +45,11 @@ const ROUTES = [
   ['cartes/lisa', (app) => vueCartes(app, { onglet: 'lisa' })],
   ['fiche/:id', vueFiche],
   ['progres', vueProgres],
+  ['items', vueItems],
+  ['items/matieres', vueItemsMatieres],
+  ['items/matiere/:matiere', vueItemsMatiere],
+  ['items/chercher', vueItemsChercher],
+  ['item/:cle', vueItem],
   ['profil', vueProfil],
   ['admin', vueAdmin, 'equipe'],
   ['admin/comptes', vueAdminComptes, 'admin'],
@@ -59,6 +66,7 @@ const ROUTES = [
   ['admin/epreuves/:id/copie/:user', vueAdminCopie, 'equipe'],
   ['admin/annonces', vueAdminAnnonces, 'admin'],
   ['admin/fiches', vueAdminFiches, 'equipe'],
+  ['admin/items', vueAdminItems, 'equipe'],
 ];
 
 function trouverRoute(chemin) {
@@ -74,27 +82,67 @@ function trouverRoute(chemin) {
   return null;
 }
 
-const ONGLETS = [
-  ['accueil', 'Accueil', icones.accueil],
-  ['planning', 'Planning', icones.planning],
-  ['epreuves', 'Épreuves', icones.epreuve],
-  ['entrainement', 'Entraînement', icones.entrainement],
-  ['cartes', 'Cartes', icones.cartes],
-  ['progres', 'Progrès', icones.progres],
+// Menu latéral, en trois groupes (demande de julien du 29/11/2026).
+const GROUPES_MENU = [
+  [
+    ['accueil', 'Accueil', icones.accueil],
+    ['planning', 'Planning', icones.planning],
+  ],
+  [
+    ['epreuves', 'Épreuves', icones.epreuve],
+    ['entrainement', 'Entraînement', icones.entrainement],
+    ['progres', 'Progrès', icones.progres],
+  ],
+  [
+    ['cartes', 'Cartes', icones.cartes],
+    ['items', 'EDN Tracker', icones.tracker],
+  ],
 ];
+
+// Menu replié (icônes seules) sur ordinateur : choix gardé sur l'appareil.
+const CLE_REPLIE = 'mdepi-menu-replie';
+function menuReplie() {
+  try {
+    return localStorage.getItem(CLE_REPLIE) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function navigation(app, actif) {
   const equipe = estEquipe(app.profil);
-  const lien = (cle, libelle, icone) => html`<a href="#/${cle}" class="nav-lien${actif === cle ? ' actif' : ''}" ${actif === cle ? html`aria-current="page"` : ''}>
-      ${icone(22)}<span>${libelle}</span></a>`;
-  return html`<nav class="nav" aria-label="Navigation principale">
-    <div class="nav-marque">${logoComplet()}</div>
-    ${ONGLETS.map(([c, l, i]) => lien(c, l, i))}
+  const lien = (cle, libelle, icone) => html`<a href="#/${cle}" class="nav-lien${actif === cle ? ' actif' : ''}" title="${libelle}" ${actif === cle ? html`aria-current="page"` : ''}>
+      ${icone(22)}<span class="nav-libelle">${libelle}</span></a>`;
+  return html`<nav class="nav" id="menu" aria-label="Navigation principale">
+    <div class="nav-marque">
+      <span class="nav-pastille">${logoSymbole()}</span>
+      <span class="nav-nom">MDEPi</span>
+      <button type="button" class="nav-fermer" data-menu-fermer aria-label="Fermer le menu">${icones.fermer(20)}</button>
+    </div>
+    <div class="nav-groupes">
+      ${GROUPES_MENU.map((g) => html`<div class="nav-groupe">${g.map(([c, l, i]) => lien(c, l, i))}</div>`)}
+    </div>
     <div class="nav-bas">
       ${equipe ? lien('admin', 'Back-office', icones.outils) : ''}
       ${lien('profil', 'Mon compte', icones.reglages)}
+      <button type="button" class="nav-lien nav-replier" data-menu-replier title="Replier le menu" aria-label="Replier ou déplier le menu">
+        ${icones.menu(22)}<span class="nav-libelle">Replier</span></button>
     </div>
   </nav>`;
+}
+
+// Barre du haut sur téléphone : bouton menu + logo.
+function barreMobile() {
+  return html`<header class="barre-mobile">
+    <button type="button" class="btn-menu" data-menu-ouvrir aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false">${icones.menu(22)}</button>
+    <a href="#/accueil" class="barre-logo" aria-label="Accueil">${logoCompact()}</a>
+  </header>`;
+}
+
+function ouvrirMenu(ouvert) {
+  document.body.classList.toggle('menu-ouvert', ouvert);
+  racine.querySelector('[data-menu-ouvrir]')?.setAttribute('aria-expanded', String(ouvert));
+  if (ouvert) racine.querySelector('#menu .nav-lien')?.focus();
 }
 
 const racine = document.getElementById('app');
@@ -142,13 +190,17 @@ async function afficher() {
 
   const route = trouverRoute(chemin) || trouverRoute('accueil');
   const refuse = (route.acces === 'equipe' && !estEquipe(app.profil)) || (route.acces === 'admin' && app.profil.role !== 'admin');
-  const onglet = route.motif.startsWith('admin') ? 'admin' : route.motif.split('/')[0].replace(/^seance$/, 'planning').replace(/^epreuve$/, 'epreuves').replace(/^fiche$/, 'cartes');
+  const onglet = route.motif.startsWith('admin') ? 'admin' : route.motif.split('/')[0].replace(/^seance$/, 'planning').replace(/^epreuve$/, 'epreuves').replace(/^fiche$/, 'cartes').replace(/^item$/, 'items');
 
   document.documentElement.style.setProperty('--accent', couleurPromo(app.profil.promo));
+  // Rubrique active du menu sombre : couleur de la promo éclaircie, blanc pour l'équipe.
+  document.documentElement.style.setProperty('--accent-menu', app.profil.promo ? `color-mix(in srgb, ${couleurPromo(app.profil.promo)} 58%, #fff)` : '#fff');
   if (!racine.querySelector('.coquille')) {
-    racine.innerHTML = '<div class="coquille"><div class="nav-place"></div><main id="contenu" tabindex="-1"></main></div>';
+    racine.innerHTML = `<div class="coquille">${barreMobile()}<div class="nav-place"></div><div class="voile-menu" data-menu-fermer></div><main id="contenu" tabindex="-1"></main></div>`;
   }
+  racine.querySelector('.coquille').classList.toggle('replie', menuReplie());
   racine.querySelector('.nav-place').innerHTML = String(navigation(app, onglet));
+  ouvrirMenu(false);
 
   let vue;
   try {
@@ -230,6 +282,23 @@ async function demarrer() {
   reprendreEnAttente();
   window.addEventListener('online', () => envoyerScoresEnAttente(app));
   window.addEventListener('hashchange', afficher);
+  // Menu : ouvrir / fermer sur téléphone, replier sur ordinateur.
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-menu-ouvrir]')) return ouvrirMenu(true);
+    if (e.target.closest('[data-menu-fermer]')) return ouvrirMenu(false);
+    if (e.target.closest('[data-menu-replier]')) {
+      const replie = !racine.querySelector('.coquille')?.classList.contains('replie');
+      racine.querySelector('.coquille')?.classList.toggle('replie', replie);
+      try {
+        localStorage.setItem(CLE_REPLIE, replie ? '1' : '0');
+      } catch {
+        /* ignoré */
+      }
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('menu-ouvert')) ouvrirMenu(false);
+  });
   // Liens internes à une page (sommaire d'une copie) : défilement sans changer d'écran.
   document.addEventListener('click', (e) => {
     const lien = e.target.closest('[data-ancre]');

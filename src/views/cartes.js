@@ -6,6 +6,7 @@ import { icones } from '../lib/icones.js';
 import { estEquipe } from '../lib/acces.js';
 import { nettoyerHtml } from '../lib/html-sur.js';
 import { enTete, etiquettesPromo, vide } from './commun.js';
+import { bandeauTracker } from './items.js';
 
 export const TYPES_FICHES = [
   ['synthese', 'Fiches synthétiques', '#/cartes'],
@@ -127,6 +128,7 @@ export async function vueFiche(app, { id }) {
     };
   }
   const lien = urlSure(f.lien);
+  const tracker = await bandeauTracker(app, f.item);
   const aDesRangs = /class="[^"]*rang-[AB]/.test(f.contenu || '');
   const corps = f.contenu
     ? html`<article class="fiche-contenu" data-contenu>${brut(nettoyerHtml(f.contenu))}</article>`
@@ -135,6 +137,7 @@ export async function vueFiche(app, { id }) {
       : vide("Le contenu de cette fiche n'est pas disponible ici (mode démo : réimportez le fichier LiSA dans le back-office).");
 
   function monter(el) {
+    tracker.monter(el);
     el.addEventListener('click', (e) => {
       const pdf = e.target.closest('[data-fiche]');
       if (pdf) return ouvrirPdf(app, pdf.dataset.fiche);
@@ -182,6 +185,7 @@ export async function vueFiche(app, { id }) {
           </div>`
         : ''}
       ${corps}
+      ${tracker.html}
       ${lien ? html`<a class="btn contour" href="${lien}" target="_blank" rel="noopener">Ouvrir sur LiSA ↗</a>` : ''}
     </div>`,
   };

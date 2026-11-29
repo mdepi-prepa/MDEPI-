@@ -7,10 +7,11 @@ import { estEquipe } from '../lib/acces.js';
 import { badgePromo, boutonZoom, vide } from './commun.js';
 import { qcmLibre } from '../lib/qcm.js';
 import { sectionPlanningGlobal, monterPlanningGlobal } from './planning-global.js';
+import { carteRevisionsDuJour } from './items.js';
 
 export async function vueAccueil(app) {
   const p = app.profil;
-  const [toutes, annonces, lues] = await Promise.all([app.api.seances(), app.api.annonces(), app.api.annoncesLues()]);
+  const [toutes, annonces, lues, carteTracker] = await Promise.all([app.api.seances(), app.api.annonces(), app.api.annoncesLues(), carteRevisionsDuJour(app)]);
   const seances = toutes.filter((s) => !qcmLibre(s));
   const maintenant = new Date();
   const prochaine = seances.find((s) => !s.annulee && new Date(s.fin) > maintenant);
@@ -61,6 +62,8 @@ export async function vueAccueil(app) {
           <strong>${epreuve.titre}</strong><span class="aide">${dateLongue(epreuve.debut)} · ${plageHoraire(epreuve.debut, epreuve.fin)} · ${epreuve.lieu}</span></span>
           ${icones.chevron(16)}</a>`
       : ''}
+
+    ${carteTracker}
 
     ${sectionPlanningGlobal()}
 

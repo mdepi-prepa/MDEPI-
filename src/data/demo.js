@@ -5,6 +5,7 @@ import { peutVoirSeance, peutVoirAnnonce, peutVoirFiche, estAdmin, estEquipe } f
 import { serieDe, noterCopie, imagesUtilisees, renommerImages, qrocACorriger } from '../lib/qcm.js';
 import { corrigerQroc } from '../lib/qroc.js';
 import { QCM_DEMO } from './demo-qcm.js';
+import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
 
 const CLE = 'mdepi-demo-v7';
 const DEJA_COMMENCE = 'Des étudiants ont déjà commencé cette épreuve : on ne peut plus ajouter ni retirer de question (les corrections restent modifiables).';
@@ -192,6 +193,28 @@ function donneesInitiales() {
   return { groupes, inscrits, seances, documents, fiches, annonces, lues: {}, session: null, entrainements: [], ...qcm };
 }
 
+
+// EDN Tracker de démo : quelques semaines de révisions déjà faites (J0, J7,
+// J30), deux en retard et quelques-unes prévues aujourd'hui.
+function revisionsDemo(items, graine) {
+  const r = hasard(graine);
+  const auj = jourLocal();
+  const out = {};
+  let forcees = 0;
+  for (const it of parCle(items)) {
+    if (!(it.priorite === 'imp' || r() < 0.3) || r() > 0.45) continue;
+    const debut = forcees < 4 && r() < 0.15 ? [0, -7, -30, -2][forcees++] : Math.round(-45 + r() * 52);
+    let rev = planifier(it.cle, ajouterJours(auj, debut));
+    for (const ecart of [0, 7, 30]) {
+      const d = ajouterJours(auj, debut + ecart);
+      if (d >= auj || (debut + ecart > -4 && r() < 0.35)) break;
+      rev = valider(rev, d);
+    }
+    out[it.cle] = rev;
+  }
+  return out;
+}
+
 // Range un QCM (dossiers issus de l'import) dans la base de démo.
 function importer(db, serie, dossiers) {
   const anciens = new Set(db.questions.filter((q) => q.serie_id === serie).map((q) => q.id));
@@ -260,6 +283,31 @@ export function creerBackendDemo() {
       db.lisaDemo = true;
       sauver();
     }));
+  // EDN Tracker : listes d'items D2 et D3 chargées à la première ouverture.
+  let itemsCharges = null;
+  const chargerItems = () =>
+    (itemsCharges ??= import('./demo-items.js').then(({ PROGRAMME_DEMO }) => {
+      db.revisions ??= {};
+      if (db.itemsProgramme) return;
+      db.itemsProgramme = [];
+      for (const [promo, lignes] of Object.entries(PROGRAMME_DEMO)) {
+        lignes.forEach(([matiere, numero, cle, nom, priorite, college, ete, note], ordre) =>
+          db.itemsProgramme.push({ id: uid(), promo, matiere, ordre, numero, cle, nom, priorite, college, ete: !!ete, note })
+        );
+      }
+      sauver();
+    }));
+  const mesRevs = () => {
+    const p = profil();
+    if (!p) throw new Error('Connectez-vous.');
+    if (!db.revisions[p.email]) {
+      // Révisions d'exemple pour Camille (D2) et Inès (D3).
+      const graine = { 'camille.martin@exemple.fr': 7, 'ines.roux@exemple.fr': 11 }[p.email];
+      db.revisions[p.email] = graine ? revisionsDemo(programmePour(p.promo, db.itemsProgramme), graine) : {};
+      sauver();
+    }
+    return db.revisions[p.email];
+  };
   const ouverte = (s) => s.epreuve && !s.annulee && new Date(s.debut) <= new Date() && new Date() <= new Date(new Date(s.fin).getTime() + 2 * 60000);
   const serieVisible = (serie, test) => estEquipe(profil()) || db.seances.some((x) => serieDe(x) === serie && peutVoirSeance(profil(), x) && test(x));
   const voirSujet = (serie) => serieVisible(serie, (x) => !x.annulee && new Date(x.debut) <= new Date());
@@ -784,6 +832,50 @@ export function creerBackendDemo() {
       db.fiches = db.fiches.filter((f) => f.id !== fiche.id);
       if (fiche.cle) contenus.delete(fiche.cle);
       sauver();
+    },
+    // ---------- EDN Tracker ----------
+    async itemsProgramme(promo) {
+      await chargerItems();
+      const p = profil();
+      const cible = estEquipe(p) ? promo : p?.promo;
+      return programmePour(cible, db.itemsProgramme);
+    },
+    async mesRevisions() {
+      await chargerItems();
+      return Object.values(mesRevs());
+    },
+    async enregistrerRevision(rev) {
+      await chargerItems();
+      mesRevs()[rev.cle] = { ...rev };
+      sauver();
+    },
+    async supprimerRevision(cle) {
+      await chargerItems();
+      delete mesRevs()[cle];
+      sauver();
+    },
+    async remplacerProgramme(promo, items) {
+      exiger(estEquipe);
+      await chargerItems();
+      db.itemsProgramme = db.itemsProgramme.filter((i) => i.promo !== promo);
+      items.forEach((it, ordre) => db.itemsProgramme.push({ id: uid(), ...it, promo, ordre }));
+      sauver();
+      return items.length;
+    },
+    async couvertureItems(promo) {
+      exiger(estEquipe);
+      await chargerItems();
+      const etudiants = db.inscrits.filter((i) => i.actif && i.role === 'etudiant' && i.promo === promo);
+      const parCle = new Map();
+      for (const e of etudiants) {
+        for (const r of Object.values(db.revisions[e.email] || {})) {
+          const c = parCle.get(r.cle) || { cle: r.cle, j0: 0, j30: 0 };
+          if (r.j0_fait) c.j0++;
+          if (r.j30_fait) c.j30++;
+          parCle.set(r.cle, c);
+        }
+      }
+      return { etudiants: etudiants.length, parCle: [...parCle.values()] };
     },
     async publierAnnonce(texte, promos) {
       exiger(estAdmin);

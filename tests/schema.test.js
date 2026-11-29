@@ -59,6 +59,7 @@ beforeAll(async () => {
      ('camille@ex.fr','Camille','etudiant','D2',$1),
      ('leo@ex.fr','Léo','etudiant','D2',$2),
      ('ines@ex.fr','Inès','etudiant','D3',null),
+
      ('admin@ex.fr','Julien','admin',null,null),
      ('prof@ex.fr','Prof','enseignant',null,null)`,
     [ids.gA, ids.gB]
@@ -66,6 +67,7 @@ beforeAll(async () => {
   ids.camille = await inscrire('Camille@ex.fr');
   ids.leo = await inscrire('leo@ex.fr');
   ids.ines = await inscrire('ines@ex.fr');
+
   ids.admin = await inscrire('admin@ex.fr');
   ids.prof = await inscrire('prof@ex.fr');
 
@@ -161,6 +163,49 @@ describe('épreuves', () => {
     await en(ids.prof, `insert into documents (seance_id, type, titre, chemin) values ($1, 'sujet', 'Sujet', 'ccb/sujet.pdf')`, [e.id]);
     expect((await en(ids.leo, `select d.type from documents d join seances s on s.id = d.seance_id where s.epreuve`))).toEqual([{ type: 'sujet' }]);
     expect(await en(ids.camille, `select * from documents where seance_id = $1`, [e.id])).toEqual([]);
+  });
+});
+
+describe('EDN Tracker (items et révisions)', () => {
+  const items = JSON.stringify([
+    { matiere: 'Cardio', ordre: 0, numero: '152', cle: '152', nom: 'Endocardite', priorite: 'imp', college: '', ete: true, note: '' },
+    { matiere: 'Pneumo', ordre: 1, numero: '203', cle: '203', nom: 'Dyspnée', priorite: 'poss', college: 'Cardio', ete: false, note: '' },
+  ]);
+  it("seule l'équipe remplace la liste d'une promo, chaque promo ne lit que la sienne", async () => {
+    await expect(en(ids.camille, 'select remplacer_programme($1, $2::jsonb)', ['D2', items])).rejects.toThrow(/équipe/);
+    expect(await en(ids.prof, 'select remplacer_programme($1, $2::jsonb) as n', ['D2', items])).toEqual([{ n: 2 }]);
+    expect(await en(ids.prof, 'select remplacer_programme($1, $2::jsonb) as n', ['D2', items])).toEqual([{ n: 2 }]); // réimport : pas de doublon
+    expect((await en(ids.camille, 'select nom from items_programme order by ordre')).map((r) => r.nom)).toEqual(['Endocardite', 'Dyspnée']);
+    expect(await en(ids.ines, 'select nom from items_programme')).toEqual([]);
+    // D1 : Cardio et Neuro de la liste D2 ; D4 : listes D2 et D3.
+    await db.query(`insert into inscrits (email, prenom, role, promo) values ('hugo@ex.fr','Hugo','etudiant','D1'),('sarah@ex.fr','Sarah','etudiant','D4')`);
+    ids.hugo = await inscrire('hugo@ex.fr');
+    ids.sarah = await inscrire('sarah@ex.fr');
+    expect((await en(ids.hugo, 'select nom from items_programme')).map((r) => r.nom)).toEqual(['Endocardite']);
+    expect((await en(ids.sarah, 'select nom from items_programme order by ordre')).map((r) => r.nom)).toEqual(['Endocardite', 'Dyspnée']);
+    await db.query(`delete from auth.users where email in ('hugo@ex.fr','sarah@ex.fr')`);
+    await db.query(`delete from inscrits where email in ('hugo@ex.fr','sarah@ex.fr')`);
+    expect(await en(ids.camille, `insert into items_programme (promo, matiere, cle, nom) values ('D2','X','1','x') returning id`).catch((e) => e.message)).toMatch(/row-level security/);
+  });
+  it('chacun ne voit et ne modifie que ses révisions', async () => {
+    await en(ids.camille, `insert into revisions_items (cle, j0, j0_fait) values ('152', current_date, current_date)`);
+    await en(ids.camille, `insert into revisions_items (cle, j0) values ('203', current_date + 1)
+      on conflict (user_id, cle) do update set j0 = excluded.j0`);
+    await en(ids.leo, `insert into revisions_items (cle, j0) values ('152', current_date)`);
+    expect((await en(ids.camille, 'select cle from revisions_items order by cle')).map((r) => r.cle)).toEqual(['152', '203']);
+    expect((await en(ids.leo, 'select cle from revisions_items')).map((r) => r.cle)).toEqual(['152']);
+    await expect(en(ids.leo, `insert into revisions_items (user_id, cle) values ($1, '999')`, [ids.camille])).rejects.toThrow(/row-level security/);
+    expect(await en(ids.leo, `update revisions_items set supp = 5 where user_id = $1 returning cle`, [ids.camille])).toEqual([]);
+    expect(await en(ids.admin, 'select cle from revisions_items')).toEqual([]);
+  });
+  it("l'équipe voit des chiffres globaux par item, les étudiants rien", async () => {
+    const r = await en(ids.prof, 'select cle, j0::int, j30::int from couverture_items($1) order by cle', ['D2']);
+    expect(r).toEqual([
+      { cle: '*', j0: 2, j30: 0 },
+      { cle: '152', j0: 1, j30: 0 },
+      { cle: '203', j0: 0, j30: 0 },
+    ]);
+    expect(await en(ids.camille, 'select * from couverture_items($1)', ['D2'])).toEqual([]);
   });
 });
 
