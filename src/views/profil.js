@@ -22,10 +22,10 @@ export async function vueProfil(app) {
 
     <form class="carte pile" id="f-mdp">
       <h2 class="titre-section">Mot de passe</h2>
-      <p class="aide">Facultatif : pour vous connecter sans attendre de code par e-mail.</p>
+      <p class="aide">Pour changer le mot de passe avec lequel vous vous connectez.</p>
       <label class="champ"><span>Nouveau mot de passe (8 caractères minimum)</span>
         <input type="password" name="mdp" minlength="8" autocomplete="new-password" required></label>
-      <button class="btn contour" type="submit">Enregistrer le mot de passe</button>
+      <button class="btn contour" type="submit">Changer le mot de passe</button>
     </form>
 
     <section class="carte pile">

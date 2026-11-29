@@ -162,7 +162,7 @@ const app = {
   },
   // garderDefilement : on reste au même endroit de la page (case cochée en bas de liste…).
   rafraichir: (garderDefilement = false) => afficher(garderDefilement),
-  message(texte, type = 'info') {
+  message(texte, type = 'info', duree = 3200) {
     const t = document.createElement('div');
     t.className = 'toast ' + type;
     t.setAttribute('role', 'status');
@@ -172,7 +172,7 @@ const app = {
     setTimeout(() => {
       t.classList.remove('visible');
       setTimeout(() => t.remove(), 300);
-    }, 3200);
+    }, duree);
   },
 };
 

@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('démarrage de l’app', () => {
   it('pas de session : écran de connexion', async () => {
     await demarrer(faux(async () => null));
-    expect(app().querySelector('#f-email')).not.toBeNull();
+    expect(app().querySelector('.onglets-connexion')).not.toBeNull();
   });
 
   it('connecté : accueil', async () => {
@@ -55,7 +55,7 @@ describe('démarrage de l’app', () => {
     }));
     expect(app().textContent).toMatch(/Pas de connexion/);
     expect(app().textContent).toMatch(/Réessayer/);
-    expect(app().querySelector('#f-email')).toBeNull();
+    expect(app().querySelector('.onglets-connexion')).toBeNull();
   });
 
   it('réseau coupé pendant une « reconnexion » silencieuse : on reste connecté', async () => {
@@ -69,7 +69,7 @@ describe('démarrage de l’app', () => {
     await api.changement('SIGNED_IN');
     await attendre();
     expect(app().querySelector('.coquille')).not.toBeNull();
-    expect(app().querySelector('#f-email')).toBeNull();
+    expect(app().querySelector('.onglets-connexion')).toBeNull();
   });
 
   it('vraie déconnexion : retour à l’écran de connexion', async () => {
@@ -79,6 +79,6 @@ describe('démarrage de l’app', () => {
     connecte = false;
     await api.changement('SIGNED_OUT');
     await attendre();
-    expect(app().querySelector('#f-email')).not.toBeNull();
+    expect(app().querySelector('.onglets-connexion')).not.toBeNull();
   });
 });

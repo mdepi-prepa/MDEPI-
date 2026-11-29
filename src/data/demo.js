@@ -364,14 +364,16 @@ export function creerBackendDemo() {
     surChangement(cb) {
       ecouteurs.push(cb);
     },
-    async envoyerCode(email) {
+    async envoyerCode(email, { premiere = true } = {}) {
       await pause();
       const i = db.inscrits.find((x) => x.email === email.trim().toLowerCase() && x.actif);
+      if (!i && !premiere) throw new Error("Aucun compte n'est encore ouvert avec cette adresse. Pour une première visite, utilisez l'onglet « 1ère connexion ».");
       if (!i) throw new Error("Cette adresse n'est pas inscrite à la MDEPi. Vérifiez-la ou contactez l'équipe.");
     },
-    async verifierCode(email, code) {
+    async connexionParCode(email, code, mdp) {
       await pause();
       if (String(code).replace(/\D/g, '') !== CODE_DEMO) throw new Error('Code incorrect ou expiré. Demandez un nouveau code.');
+      if (String(mdp).length < 8) throw new Error('Mot de passe trop court (8 caractères minimum).');
       db.session = email.trim().toLowerCase();
       sauver();
       notifier('SIGNED_IN');
@@ -379,7 +381,7 @@ export function creerBackendDemo() {
     async connexionMotDePasse(email) {
       await pause();
       const i = db.inscrits.find((x) => x.email === email.trim().toLowerCase() && x.actif);
-      if (!i) throw new Error('E-mail ou mot de passe incorrect.');
+      if (!i) throw new Error("Identifiant ou mot de passe incorrect. Première visite ? Utilisez l'onglet « 1ère connexion ».");
       db.session = i.email;
       sauver();
       notifier('SIGNED_IN');

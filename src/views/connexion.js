@@ -1,54 +1,82 @@
-// Écran de connexion : code reçu par e-mail (6 à 8 chiffres selon le réglage
-// Supabase « OTP Length »), ou mot de passe.
-// Le code est préféré au lien magique : sur iPhone, l'app installée sur
-// l'écran d'accueil ne partage pas sa session avec Safari.
+// Écran de connexion, en trois onglets :
+// - Connexion : identifiant (adresse e-mail) + mot de passe ;
+// - 1ère connexion : le compte est créé par l'équipe (liste des inscrits).
+//   L'étudiant reçoit un code par e-mail et choisit son mot de passe ;
+// - Mot de passe oublié : même principe, pour un compte déjà utilisé.
+// Un code à chiffres plutôt qu'un lien : sur iPhone, l'app installée sur
+// l'écran d'accueil ne partage pas sa session avec Safari (un lien ouvrirait
+// Safari, pas l'app).
 import { html } from '../lib/html.js';
 import { logoComplet } from '../lib/logo.js';
 import { libellePromo } from '../lib/promos.js';
 import { CODE_DEMO } from '../data/demo.js';
 
+export const MDP_MIN = 8;
+
+const ONGLETS = [
+  ['connexion', 'Connexion'],
+  ['premiere', '1ère connexion'],
+  ['oubli', 'Mot de passe oublié'],
+];
+
+// Formulaire « code par e-mail puis nouveau mot de passe », commun aux
+// onglets 1ère connexion et Mot de passe oublié.
+const formCode = (id, titre, aide, bouton) => html`<div class="pile" data-parcours="${id}" hidden>
+    <form class="pile" data-etape="email">
+      <h1>${titre}</h1>
+      <p class="aide">${aide}</p>
+      <label class="champ"><span>Identifiant (adresse e-mail)</span>
+        <input type="email" name="email" autocomplete="username" required inputmode="email" placeholder="prenom.nom@exemple.fr"></label>
+      <button class="btn plein" type="submit">${bouton}</button>
+    </form>
+    <form class="pile" data-etape="code" hidden>
+      <h1>${titre}</h1>
+      <p class="aide">Code envoyé à l'adresse ci-dessous, valable une heure. Pensez à regarder dans les courriers indésirables.</p>
+      <label class="champ"><span>Identifiant</span>
+        <input type="email" name="email" autocomplete="username" readonly></label>
+      <label class="champ"><span>Code reçu par e-mail</span>
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,9}" maxlength="9" minlength="6" required placeholder="123456"></label>
+      <label class="champ"><span>Nouveau mot de passe (${MDP_MIN} caractères minimum)</span>
+        <input type="password" name="mdp" minlength="${MDP_MIN}" autocomplete="new-password" required></label>
+      <label class="champ"><span>Confirmer le mot de passe</span>
+        <input type="password" name="mdp2" minlength="${MDP_MIN}" autocomplete="new-password" required></label>
+      <button class="btn plein" type="submit">Enregistrer et me connecter</button>
+      <button class="btn lien" type="button" data-action="renvoyer">Je n'ai rien reçu : changer d'adresse ou renvoyer</button>
+    </form>
+  </div>`;
+
 export async function vueConnexion(app) {
   const demo = app.api.mode === 'demo';
   const comptes = demo ? app.api.comptesDemo() : [];
-  const etat = { email: '', etape: 'email' };
 
   const vue = html`<div class="connexion">
     <div class="connexion-carte">
       <div class="connexion-marque">${logoComplet()}</div>
 
-      <form id="f-email" class="pile">
-        <h1>Connexion</h1>
-        <p class="aide">Entrez l'adresse e-mail donnée à l'inscription. Vous recevrez un code par e-mail.</p>
-        <label class="champ"><span>Adresse e-mail</span>
-          <input type="email" name="email" autocomplete="email" required inputmode="email" placeholder="prenom.nom@exemple.fr"></label>
-        <button class="btn plein" type="submit">Recevoir un code</button>
-        <button class="btn lien" type="button" data-action="mdp">J'ai un mot de passe</button>
-      </form>
+      <div class="segments segments-3 onglets-connexion" role="group" aria-label="Type de connexion">
+        ${ONGLETS.map(([id, libelle]) => html`<button type="button" class="segment${id === 'connexion' ? ' actif' : ''}" aria-pressed="${id === 'connexion'}" data-onglet="${id}">${libelle}</button>`)}
+      </div>
 
-      <form id="f-code" class="pile" hidden>
-        <h1>Code reçu par e-mail</h1>
-        <p class="aide">Code envoyé à <strong data-email></strong>. Il est valable une heure.</p>
-        <label class="champ"><span>Code reçu par e-mail</span>
-          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,9}" maxlength="9" minlength="6" required placeholder="123456"></label>
-        <button class="btn plein" type="submit">Se connecter</button>
-        <button class="btn lien" type="button" data-action="retour">Changer d'adresse</button>
-      </form>
+      <div class="pile" data-parcours="connexion">
+        <form class="pile" data-etape="mdp">
+          <h1>Connexion</h1>
+          <label class="champ"><span>Identifiant (adresse e-mail)</span>
+            <input type="email" name="email" autocomplete="username" required inputmode="email" placeholder="prenom.nom@exemple.fr"></label>
+          <label class="champ"><span>Mot de passe</span>
+            <input type="password" name="mdp" autocomplete="current-password" required></label>
+          <button class="btn plein" type="submit">Se connecter</button>
+        </form>
+        <p class="aide centre">Première visite ? Ouvrez l'onglet <a href="#" data-onglet="premiere">1ère connexion</a> pour choisir votre mot de passe.</p>
+      </div>
 
-      <form id="f-mdp" class="pile" hidden>
-        <h1>Connexion par mot de passe</h1>
-        <label class="champ"><span>Adresse e-mail</span>
-          <input type="email" name="email" autocomplete="email" required></label>
-        <label class="champ"><span>Mot de passe</span>
-          <input type="password" name="mdp" autocomplete="current-password" required></label>
-        <button class="btn plein" type="submit">Se connecter</button>
-        <button class="btn lien" type="button" data-action="retour">Recevoir un code à la place</button>
-      </form>
+      ${formCode('premiere', 'Première connexion', "Votre compte a été créé par l'équipe MDEPi avec l'adresse e-mail donnée à l'inscription. Vous recevrez un code pour choisir votre mot de passe.", 'Recevoir mon code')}
+      ${formCode('oubli', 'Mot de passe oublié', 'Entrez votre identifiant. Vous recevrez un code pour choisir un nouveau mot de passe.', 'Recevoir un code')}
 
       <p class="erreur" role="alert" hidden></p>
 
       ${demo
         ? html`<div class="demo-encart">
-            <strong>Mode démo</strong> : aucune base n'est branchée. Choisissez un compte fictif (code ${CODE_DEMO}).
+            <strong>Mode démo</strong> : aucune base n'est branchée. Tout mot de passe est accepté, et le code reçu est toujours ${CODE_DEMO}. Ou choisissez un compte fictif :
             <div class="demo-comptes">
               ${comptes.map(
                 (c) => html`<button type="button" class="puce" data-demo="${c.email}">${c.prenom} · ${c.role === 'etudiant' ? libellePromo(c.promo) : c.role === 'admin' ? 'Admin' : 'Conférencier'}</button>`
@@ -60,13 +88,31 @@ export async function vueConnexion(app) {
   </div>`;
 
   function monter(el) {
-    const forms = { email: el.querySelector('#f-email'), code: el.querySelector('#f-code'), mdp: el.querySelector('#f-mdp') };
     const erreur = el.querySelector('.erreur');
-    const montrer = (etape) => {
-      etat.etape = etape;
-      Object.entries(forms).forEach(([k, f]) => (f.hidden = k !== etape));
+    const parcours = (id) => el.querySelector(`[data-parcours="${id}"]`);
+    const montrerErreur = (m) => {
+      erreur.textContent = m;
+      erreur.hidden = false;
+    };
+    // Dernière adresse saisie : reprise d'un onglet à l'autre.
+    let email = '';
+
+    const etape = (id, nom) => {
+      parcours(id).querySelectorAll('[data-etape]').forEach((f) => (f.hidden = f.dataset.etape !== nom));
       erreur.hidden = true;
-      forms[etape].querySelector('input')?.focus();
+      const f = parcours(id).querySelector(`[data-etape="${nom}"]`);
+      (f.querySelector('input:not([readonly]):placeholder-shown') || f.querySelector('input:not([readonly])'))?.focus();
+    };
+    const onglet = (id) => {
+      el.querySelectorAll('.onglets-connexion [data-onglet]').forEach((b) => {
+        b.classList.toggle('actif', b.dataset.onglet === id);
+        b.setAttribute('aria-pressed', String(b.dataset.onglet === id));
+      });
+      el.querySelectorAll('[data-parcours]').forEach((p) => (p.hidden = p.dataset.parcours !== id));
+      parcours(id).querySelectorAll('input[name=email]').forEach((i) => !i.value && (i.value = email));
+      // On retrouve l'onglet où on l'avait laissé (code déjà demandé, par ex.).
+      erreur.hidden = true;
+      parcours(id).querySelector('[data-etape]:not([hidden]) input:not([readonly])')?.focus();
     };
     const occupe = async (form, fn) => {
       const btn = form.querySelector('button[type=submit]');
@@ -75,40 +121,69 @@ export async function vueConnexion(app) {
       try {
         await fn();
       } catch (e) {
-        erreur.textContent = e.message;
-        erreur.hidden = false;
+        // L'écran a pu être remplacé (connexion réussie) : message global.
+        if (el.isConnected) montrerErreur(e.message);
+        else {
+          // Code accepté mais mot de passe refusé : la personne est connectée.
+          // On l'emmène dans Mon compte pour le choisir, avec un message long.
+          app.message(e.message, 'erreur', 12000);
+          location.hash = '#/profil';
+        }
       } finally {
         btn.disabled = false;
       }
     };
 
-    forms.email.addEventListener('submit', (e) => {
+    // Onglet Connexion : identifiant + mot de passe.
+    const fMdp = parcours('connexion').querySelector('form');
+    fMdp.addEventListener('submit', (e) => {
       e.preventDefault();
-      etat.email = new FormData(forms.email).get('email');
-      occupe(forms.email, async () => {
-        await app.api.envoyerCode(etat.email);
-        el.querySelector('[data-email]').textContent = etat.email;
-        montrer('code');
+      const d = new FormData(fMdp);
+      email = d.get('email');
+      occupe(fMdp, () => app.api.connexionMotDePasse(email, d.get('mdp')));
+    });
+
+    // Onglets 1ère connexion et Mot de passe oublié : code puis mot de passe.
+    for (const id of ['premiere', 'oubli']) {
+      const fEmail = parcours(id).querySelector('[data-etape="email"]');
+      const fCode = parcours(id).querySelector('[data-etape="code"]');
+      fEmail.addEventListener('submit', (e) => {
+        e.preventDefault();
+        email = new FormData(fEmail).get('email');
+        occupe(fEmail, async () => {
+          await app.api.envoyerCode(email, { premiere: id === 'premiere' });
+          fCode.querySelector('input[name=email]').value = email;
+          fCode.querySelectorAll('input[name=code], input[type=password]').forEach((i) => (i.value = ''));
+          etape(id, 'code');
+        });
       });
-    });
-    forms.code.addEventListener('submit', (e) => {
-      e.preventDefault();
-      occupe(forms.code, () => app.api.verifierCode(etat.email, new FormData(forms.code).get('code')));
-    });
-    forms.mdp.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const d = new FormData(forms.mdp);
-      occupe(forms.mdp, () => app.api.connexionMotDePasse(d.get('email'), d.get('mdp')));
-    });
+      fCode.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const d = new FormData(fCode);
+        const mdp = d.get('mdp');
+        // Vérifié avant le code : une fois le code accepté, la personne est
+        // connectée et l'écran de connexion disparaît.
+        if (mdp.length < MDP_MIN) return montrerErreur(`Mot de passe trop court (${MDP_MIN} caractères minimum).`);
+        if (mdp !== d.get('mdp2')) return montrerErreur('Les deux mots de passe ne sont pas identiques.');
+        occupe(fCode, async () => {
+          await app.api.connexionParCode(d.get('email'), d.get('code'), mdp);
+          app.message(id === 'premiere' ? 'Bienvenue ! Votre mot de passe est enregistré.' : 'Nouveau mot de passe enregistré.');
+        });
+      });
+    }
+
     el.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-action]')?.dataset.action;
-      if (a === 'mdp') montrer('mdp');
-      if (a === 'retour') montrer('email');
-      const demoEmail = e.target.closest('[data-demo]')?.dataset.demo;
-      if (demoEmail) {
-        etat.email = demoEmail;
-        app.api.verifierCode(demoEmail, CODE_DEMO);
+      const o = e.target.closest('[data-onglet]')?.dataset.onglet;
+      if (o) {
+        e.preventDefault();
+        onglet(o);
       }
+      if (e.target.closest('[data-action="renvoyer"]')) {
+        const id = e.target.closest('[data-parcours]').dataset.parcours;
+        etape(id, 'email');
+      }
+      const demoEmail = e.target.closest('[data-demo]')?.dataset.demo;
+      if (demoEmail) app.api.connexionMotDePasse(demoEmail, 'demo');
     });
   }
 

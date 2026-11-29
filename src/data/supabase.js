@@ -57,17 +57,27 @@ export function creerBackendSupabase(url, cleAnon) {
         if (evt === 'SIGNED_IN' || evt === 'SIGNED_OUT') cb(evt);
       });
     },
-    async envoyerCode(email) {
-      verifier(await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }));
+    // Code par e-mail. 1ère connexion : le compte Supabase est créé à ce
+    // moment-là (le trigger refuse toute adresse absente des inscrits).
+    // Mot de passe oublié : seulement pour un compte déjà créé.
+    async envoyerCode(email, { premiere = true } = {}) {
+      verifier(await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: premiere } }));
     },
-    async verifierCode(email, code) {
+    // Code reçu + nouveau mot de passe : connexion puis enregistrement du mot de passe.
+    async connexionParCode(email, code, motDePasse) {
       verifier(await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: String(code).replace(/\D/g, ''), type: 'email' }));
+      const { error } = await sb.auth.updateUser({ password: motDePasse });
+      if (error) {
+        if (/should be different/i.test(error.message)) return;
+        throw new Error(`Vous êtes connecté, mais le mot de passe n'a pas été enregistré (${traduireErreur(error)}). Choisissez-le dans Mon compte.`);
+      }
     },
     async connexionMotDePasse(email, motDePasse) {
       verifier(await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: motDePasse }));
     },
     async definirMotDePasse(motDePasse) {
-      verifier(await sb.auth.updateUser({ password: motDePasse }));
+      const { error } = await sb.auth.updateUser({ password: motDePasse });
+      if (error && !/should be different/i.test(error.message)) verifier({ error });
     },
     async deconnexion(partout = false) {
       verifier(await sb.auth.signOut({ scope: partout ? 'global' : 'local' }));
@@ -490,11 +500,16 @@ export function creerBackendSupabase(url, cleAnon) {
 function traduireErreur(e) {
   const m = e.message || String(e);
   if (/Database error saving new user|non inscrite/i.test(m)) return "Cette adresse n'est pas inscrite à la MDEPi. Vérifiez-la ou contactez l'équipe.";
-  if (/Signups not allowed/i.test(m)) return "Cette adresse n'est pas inscrite à la MDEPi.";
+  if (/Signups not allowed/i.test(m)) return "Aucun compte n'est encore ouvert avec cette adresse. Pour une première visite, utilisez l'onglet « 1ère connexion ».";
+  if (/Email not confirmed/i.test(m)) return "Compte pas encore activé : utilisez l'onglet « 1ère connexion ».";
   if (/Token has expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'Code incorrect ou expiré. Demandez un nouveau code.';
-  if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if (/Invalid login credentials/i.test(m)) return "Identifiant ou mot de passe incorrect. Première visite ? Utilisez l'onglet « 1ère connexion ».";
+  if (/weak|pwned|leaked/i.test(m)) return 'Mot de passe trop facile à deviner : choisissez-en un autre.';
+  if (/only request this after/i.test(m)) return 'Un code vient d\'être envoyé : attendez une minute avant d\'en redemander un.';
   if (/rate limit|too many/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
-  if (/Password should be/i.test(m)) return 'Mot de passe trop court (8 caractères minimum).';
+  if (/Password should be at least/i.test(m)) return 'Mot de passe trop court (8 caractères minimum).';
+  if (/Password should/i.test(m)) return 'Mot de passe refusé : ajoutez des majuscules, des chiffres ou des symboles.';
+  if (/reauthenticat/i.test(m)) return 'Par sécurité, déconnectez-vous puis passez par « Mot de passe oublié » pour changer de mot de passe.';
   if (/row-level security/i.test(m)) return "Vous n'avez pas les droits pour cette action.";
   for (const t of ['Question pas encore accessible', 'Épreuve fermée', 'Copie déjà rendue', 'Question déjà validée', 'Copie introuvable', 'Épreuve introuvable', "Réservé à l'équipe"]) if (m.includes(t)) return t + '.';
   if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) {

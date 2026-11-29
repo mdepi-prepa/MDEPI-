@@ -690,3 +690,5 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .ligne-date .champ { flex: 1; }
 .bandeau-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .bandeau-tracker .pile-mini { flex: 1 1 200px; }
+.connexion .aide a { color: var(--petrole); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.connexion input[readonly]:not([type=checkbox]) { background: var(--fond); color: var(--encre-2); }
