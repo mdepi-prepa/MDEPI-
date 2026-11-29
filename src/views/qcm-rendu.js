@@ -145,3 +145,33 @@ export function bandeauNote(r) {
     </dl>
   </div>`;
 }
+
+// Résumé de la tentative (épreuve et entraînement) : un bloc par dossier
+// (DP, KFP, questions isolées), dans l'ordre de la liste de gauche, avec ses
+// questions et leur état. statut(q) : 'validee' | 'validee-vide' (validée
+// sans rien cocher) | 'repondue' | 'vide'.
+export function resumeParDossier(questions, statut, libelles) {
+  const blocs = new Map();
+  for (const q of questions) {
+    if (!blocs.has(q.dossier)) blocs.set(q.dossier, []);
+    blocs.get(q.dossier).push(q);
+  }
+  const sansReponse = (s) => s === 'vide' || s === 'validee-vide';
+  return html`<div class="resume-dossiers">${[...blocs].map(([d, qs]) => {
+    const etats = qs.map(statut);
+    const vides = etats.filter(sansReponse).length;
+    const validees = etats.filter((s) => s.startsWith('validee')).length;
+    const bilan = vides === qs.length
+      ? 'Sans réponse'
+      : validees === qs.length && !vides
+        ? 'Tout validé'
+        : `${validees} validée${validees > 1 ? 's' : ''} sur ${qs.length}${vides ? ` · ${vides} sans réponse` : ''}`;
+    return html`<section class="resume-dossier">
+      <header class="resume-dossier-titre">
+        <h3>${d.titre}</h3>
+        <span class="resume-bilan ${vides ? 'manque' : validees === qs.length ? 'complet' : ''}">${bilan}</span>
+      </header>
+      <ul class="resume-questions">${qs.map((q, k) => html`<li class="${sansReponse(etats[k]) ? 'sans-reponse' : ''}"><span>Question ${q.num}</span><span class="resume-etat">${libelles[etats[k]]}</span></li>`)}</ul>
+    </section>`;
+  })}</div>`;
+}

@@ -11,7 +11,7 @@ import { dateCourte } from '../lib/dates.js';
 import { pointsPonderes, coefficient, formatNote, noteSur20 } from '../lib/bareme.js';
 import { serieDe, aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES, noterCopie, CATEGORIES, categorieDe } from '../lib/qcm.js';
 import { ancrerQuestion, enTete, stylePromo } from './commun.js';
-import { questionCorrigee, sommaireCopie } from './qcm-rendu.js';
+import { questionCorrigee, sommaireCopie, resumeParDossier } from './qcm-rendu.js';
 import { erreurReseau } from '../lib/envoi.js';
 
 const CLE_ONGLET = 'mdepi-entrainement-onglet';
@@ -358,12 +358,11 @@ export async function vueRejouer(app, { id }) {
       lireE();
       const resume = zone.querySelector('[data-resume]');
       const n = (f) => questions.filter(f).length;
-      const etat = (q) => (repE(q).validee ? 'Validée' : aRepondu(q) ? 'Répondue (non validée)' : 'Sans réponse');
+      const statut = (q) => (repE(q).validee ? (aRepondu(q) ? 'validee' : 'validee-vide') : aRepondu(q) ? 'repondue' : 'vide');
       resume.innerHTML = String(html`<div class="resume-boite carte pile" role="dialog" aria-modal="true" aria-labelledby="titre-resume">
         <h2 id="titre-resume" class="titre-section">Résumé de la tentative</h2>
         <p>${n((q) => repE(q).validee)} validée(s) · ${n((q) => !repE(q).validee && aRepondu(q))} répondue(s) sans validation · ${n((q) => !aRepondu(q))} sans réponse, sur ${questions.length}.</p>
-        <div class="tableau-defile"><table class="tableau"><thead><tr><th>Question</th><th>Dossier</th><th>État</th></tr></thead>
-          <tbody>${questions.map((q) => html`<tr class="${aRepondu(q) ? '' : 'sans-reponse'}"><td>${q.num}</td><td>${q.dossier.titre}</td><td>${etat(q)}</td></tr>`)}</tbody></table></div>
+        ${resumeParDossier(questions, statut, { validee: 'Validée', 'validee-vide': 'Validée sans réponse', repondue: 'Répondue (non validée)', vide: 'Sans réponse' })}
         <p class="aide">Les réponses non validées comptent telles quelles.</p>
         <div class="actions">
           <button class="btn contour" data-action="retour">Retour à la tentative</button>

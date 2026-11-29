@@ -12,7 +12,7 @@ import { dateLongue, heure } from '../lib/dates.js';
 import { estEquipe } from '../lib/acces.js';
 import { aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES } from '../lib/qcm.js';
 import { ancrerQuestion, enTete } from './commun.js';
-import { bandeauNote, qcmCorrige } from './qcm-rendu.js';
+import { bandeauNote, qcmCorrige, resumeParDossier } from './qcm-rendu.js';
 import { fileEnvoi, erreurReseau } from '../lib/envoi.js';
 
 // Réponses en attente d'envoi : une sauvegarde par épreuve et par compte.
@@ -391,12 +391,11 @@ async function passage(app, s, copie, horloge, lu) {
     function montrerResume() {
       noterSaisie();
       const n = (f) => questions.filter(f).length;
-      const etat = (q) => (rep(q).validee ? 'Validée' : aRepondu(q) ? 'Réponse enregistrée (non validée)' : 'Sans réponse');
+      const statut = (q) => (rep(q).validee ? (aRepondu(q) ? 'validee' : 'validee-vide') : aRepondu(q) ? 'repondue' : 'vide');
       resume.innerHTML = String(html`<div class="resume-boite carte pile" role="dialog" aria-modal="true" aria-labelledby="titre-resume">
         <h2 id="titre-resume" class="titre-section">Résumé de la tentative</h2>
         <p>${n((q) => rep(q).validee)} validée(s) · ${n((q) => !rep(q).validee && aRepondu(q))} répondue(s) sans validation · ${n((q) => !aRepondu(q))} sans réponse, sur ${questions.length}.</p>
-        <div class="tableau-defile"><table class="tableau"><thead><tr><th>Question</th><th>Dossier</th><th>État</th></tr></thead>
-          <tbody>${questions.map((q) => html`<tr class="${aRepondu(q) ? '' : 'sans-reponse'}"><td>${q.num}</td><td>${q.dossier.titre}</td><td>${etat(q)}</td></tr>`)}</tbody></table></div>
+        ${resumeParDossier(questions, statut, { validee: 'Validée', 'validee-vide': 'Validée sans réponse', repondue: 'Réponse enregistrée (non validée)', vide: 'Sans réponse' })}
         <p class="aide">Les réponses non validées comptent telles quelles. Une fois envoyée, la copie n'est plus modifiable.</p>
         <p class="erreur" role="alert" hidden></p>
         <div class="actions">
