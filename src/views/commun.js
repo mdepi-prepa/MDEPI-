@@ -20,7 +20,7 @@ export function enTete(titre, profil, retour) {
 // Étiquettes de promo (et de groupe) aux couleurs du code MDEPi.
 export function etiquettesPromo(promos = [], groupes = '') {
   if (!promos.length) return [];
-  if (CODES_PROMOS.every((p) => promos.includes(p))) return [html`<span class="etiquette promo" style="--c: #141414">Toutes promos</span>`];
+  if (CODES_PROMOS.every((p) => promos.includes(p))) return [html`<span class="etiquette promo" style="--c: #3d4f5c">Toutes promos</span>`];
   return promos.map((p) => html`<span class="etiquette promo" style="--c: ${couleurPromo(p)}">${p}${groupes && promos.length === 1 ? ` · ${groupes}` : ''}</span>`);
 }
 export { stylePromo };

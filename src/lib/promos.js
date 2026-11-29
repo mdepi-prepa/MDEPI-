@@ -16,11 +16,11 @@ export function libellePromo(code) {
 // une seule promo → sa couleur ; plusieurs → noir.
 export function stylePromo(promos) {
   const liste = Array.isArray(promos) ? promos : [promos];
-  return `--c: ${liste.length === 1 ? couleurPromo(liste[0]) : '#141414'}`;
+  return `--c: ${liste.length === 1 ? couleurPromo(liste[0]) : '#3d4f5c'}`;
 }
 
 export function couleurPromo(code) {
-  return PROMOS[code]?.couleur ?? '#141414';
+  return PROMOS[code]?.couleur ?? '#3d4f5c';
 }
 
 // Adresses proposées dans le formulaire de séance.

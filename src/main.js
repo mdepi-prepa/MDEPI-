@@ -200,9 +200,8 @@ async function afficher(garderDefilement = false) {
   const refuse = (route.acces === 'equipe' && !estEquipe(app.profil)) || (route.acces === 'admin' && app.profil.role !== 'admin');
   const onglet = route.motif.startsWith('admin') ? 'admin' : route.motif.split('/')[0].replace(/^seance$/, 'planning').replace(/^epreuve$/, 'epreuves').replace(/^fiche$/, 'cartes').replace(/^item$/, 'items');
 
-  document.documentElement.style.setProperty('--accent', couleurPromo(app.profil.promo));
-  // Rubrique active du menu sombre : couleur de la promo éclaircie, blanc pour l'équipe.
-  document.documentElement.style.setProperty('--accent-menu', app.profil.promo ? `color-mix(in srgb, ${couleurPromo(app.profil.promo)} 58%, #fff)` : '#fff');
+  // Accent : couleur de la promo, bleu pétrole de la charte pour l'équipe.
+  document.documentElement.style.setProperty('--accent', app.profil.promo ? couleurPromo(app.profil.promo) : '#0b7fa3');
   if (!racine.querySelector('.coquille')) {
     racine.innerHTML = `<div class="coquille">${barreMobile()}<div class="nav-place"></div><div class="voile-menu" data-menu-fermer></div><main id="contenu" tabindex="-1"></main></div>`;
   }
