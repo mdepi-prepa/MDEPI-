@@ -642,3 +642,58 @@ describe('QCM d’entraînement et de coaching', () => {
     await expect(en(ids.prof, `update seances set categorie = 'autre' where id = $1`, [e.id])).rejects.toThrow();
   });
 });
+
+describe('Suivi des étudiants (back-office)', () => {
+  it('classement moyen dans la promo et absences, épreuves notées terminées seulement', async () => {
+    const g = await db.query(`insert into groupes (promo, nom) values ('D1','G1'),('D1','G2') returning id`);
+    const [g1, g2] = g.rows.map((r) => r.id);
+    await db.query(
+      `insert into inscrits (email, prenom, nom, role, promo, groupe_id) values
+       ('alice@ex.fr','Alice','Arnaud','etudiant','D1',$1), ('bob@ex.fr','Bob','Blanc','etudiant','D1',$2),
+       ('chloe@ex.fr','Chloé','Colin','etudiant','D1',$1), ('zoe@ex.fr','Zoé','Zola','etudiant','D1',$1)`,
+      [g1, g2]
+    );
+    const u = { alice: await inscrire('alice@ex.fr'), bob: await inscrire('bob@ex.fr'), chloe: await inscrire('chloe@ex.fr') };
+    // Épreuve avec un QCM d'une question (bonne réponse A) ; copies notées 20 (A) ou 0 (B).
+    const epreuve = async (titre, { fin = "now() - interval '1 hour'", groupes = '{}', serie = null, categorie = 'conference', annulee = false } = {}) => {
+      const [s] = (await db.query(
+        `insert into seances (titre, debut, fin, promos, groupes, epreuve, serie, categorie, annulee)
+         values ($1, ${fin} - interval '2 hours', ${fin}, '{D1}', $2::uuid[], true, $3, $4, $5) returning id`,
+        [titre, groupes, serie, categorie, annulee]
+      )).rows;
+      if (!serie) {
+        const [d] = (await db.query(`insert into dossiers (serie_id, titre) values ($1, 'QI') returning id`, [s.id])).rows;
+        const [qq] = (await db.query(`insert into questions (serie_id, dossier_id, qti_id, ordre, type, propositions) values ($1, $2, 'X', 1, 'QRU', '[{"id":"A"},{"id":"B"}]') returning id`, [s.id, d.id])).rows;
+        await db.query(`insert into corrections (question_id, bonnes) values ($1, '{A}')`, [qq.id]);
+        s.q = qq.id;
+      }
+      return s;
+    };
+    const copie = async (s, q, user, choix) => {
+      const [c] = (await db.query(`insert into copies (seance_id, user_id, rendue_le) values ($1, $2, now()) returning id`, [s.id, user])).rows;
+      await db.query(`insert into reponses (copie_id, question_id, choix, validee) values ($1, $2, $3, true)`, [c.id, q, [choix]]);
+    };
+    const s1 = await epreuve('S groupe 1', { groupes: `{${g1}}` });
+    const s2 = await epreuve('S groupe 2', { groupes: `{${g2}}`, serie: s1.id });
+    const t = await epreuve('T toute la promo');
+    const entr = await epreuve('Entraînement', { categorie: 'entrainement' });
+    const future = await epreuve('Future', { fin: "now() + interval '3 hours'" });
+    const annulee = await epreuve('Annulée', { annulee: true });
+    await copie(s1, s1.q, u.alice, 'A');
+    await copie(s1, s1.q, u.chloe, 'B');
+    await copie(s2, s1.q, u.bob, 'A');
+    await copie(t, t.q, u.alice, 'B');
+    await copie(t, t.q, u.bob, 'A');
+    await copie(entr, entr.q, u.chloe, 'A');
+    void future; void annulee;
+
+    await expect(en(u.alice, 'select * from suivi_etudiants()')).rejects.toThrow(/équipe/);
+    const r = await en(ids.prof, `select * from suivi_etudiants() where promo = 'D1'`);
+    expect(r.map((x) => [x.nom, x.compte, x.epreuves, x.composees, x.absences, x.rang_moyen === null ? null : Number(x.rang_moyen), x.effectif_moyen === null ? null : Number(x.effectif_moyen), x.note_moyenne === null ? null : Number(x.note_moyenne)])).toEqual([
+      ['Arnaud', true, 2, 2, 0, 1.5, 3, 10],
+      ['Blanc', true, 2, 2, 0, 1, 3, 20],
+      ['Colin', true, 2, 1, 1, 3, 3, 0],
+      ['Zola', false, 2, 0, 2, null, null, null],
+    ]);
+  });
+});

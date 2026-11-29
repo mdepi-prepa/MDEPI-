@@ -28,6 +28,7 @@ import { vueAdminSaisie } from './views/admin/saisie.js';
 import { vueProgres } from './views/progres.js';
 import { vueItems, vueItemsMatieres, vueItemsMatiere, vueItemsChercher, vueItem } from './views/items.js';
 import { vueAdminItems } from './views/admin/items.js';
+import { vueAdminSuivi } from './views/admin/suivi.js';
 
 // Table des écrans : #/chemin → fonction d'affichage.
 const ROUTES = [
@@ -67,6 +68,7 @@ const ROUTES = [
   ['admin/annonces', vueAdminAnnonces, 'admin'],
   ['admin/fiches', vueAdminFiches, 'equipe'],
   ['admin/items', vueAdminItems, 'equipe'],
+  ['admin/suivi', vueAdminSuivi, 'equipe'],
 ];
 
 function trouverRoute(chemin) {

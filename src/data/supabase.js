@@ -319,6 +319,11 @@ export function creerBackendSupabase(url, cleAnon) {
       const rows = verifier(await sb.rpc('resultats_epreuve', { p_seance: seanceId }));
       return rows.map((r) => ({ ...r, points: Number(r.points), note20: Number(r.note20) }));
     },
+    async suiviEtudiants() {
+      const rows = await toutLire(() => sb.rpc('suivi_etudiants'));
+      const nombre = (x) => (x === null || x === undefined ? null : Number(x));
+      return rows.map((r) => ({ ...r, rang_moyen: nombre(r.rang_moyen), effectif_moyen: nombre(r.effectif_moyen), note_moyenne: nombre(r.note_moyenne) }));
+    },
     async copiesEpreuve(seanceId) {
       const ids = (await this.seancesSerie(seanceId)).map((x) => x.id);
       return verifier(await sb.from('copies').select('*, reponses(*)').in('seance_id', ids));

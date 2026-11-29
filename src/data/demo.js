@@ -5,9 +5,10 @@ import { peutVoirSeance, peutVoirAnnonce, peutVoirFiche, estAdmin, estEquipe } f
 import { serieDe, noterCopie, imagesUtilisees, renommerImages, qrocACorriger } from '../lib/qcm.js';
 import { corrigerQroc } from '../lib/qroc.js';
 import { QCM_DEMO } from './demo-qcm.js';
+import { calculerSuivi } from '../lib/suivi.js';
 import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
 
-const CLE = 'mdepi-demo-v7';
+const CLE = 'mdepi-demo-v8';
 const DEJA_COMMENCE = 'Des étudiants ont déjà commencé cette épreuve : on ne peut plus ajouter ni retirer de question (les corrections restent modifiables).';
 export const CODE_DEMO = '123456';
 
@@ -158,10 +159,10 @@ function donneesInitiales() {
   poser(par('QCM coaching'), QCM_DEMO.dp4);
 
   // Copies fictives (réponses plus ou moins justes) des étudiants concernés.
-  const semer = (seance, j, graine) => {
+  const semer = (seance, j, graine, absents = []) => {
     const questions = qcm.questions.filter((q) => q.serie_id === seance.id);
     inscrits
-      .filter((i) => i.promo === 'D2' && (!seance.groupes.length || seance.groupes.includes(i.groupe_id)))
+      .filter((i) => i.promo === 'D2' && (!seance.groupes.length || seance.groupes.includes(i.groupe_id)) && !absents.includes(i.nom))
       .forEach((i, n) => {
         const alea = hasard(n + graine);
         const niveau = 0.8 + 0.18 * alea();
@@ -176,8 +177,8 @@ function donneesInitiales() {
         qcm.copies.push({ id: uid(), seance_id: seance.id, user_id: i.email, commencee_le: jour(j, 9, 2), rendue_le: jour(j, 10, 50 - n * 3), reponses });
       });
   };
-  semer(par('CCB n°2'), -10, 7);
-  semer(partielA, -2, 3);
+  semer(par('CCB n°2'), -10, 7, ['Girard']);
+  semer(partielA, -2, 3, ['Lambert']);
   // CCB n°2 : QROC déjà corrigées par l'équipe (réponses proches confirmées,
   // les autres refusées). Le partiel blanc garde des réponses à corriger.
   for (const q of qcm.questions.filter((x) => x.serie_id === par('CCB n°2').id && x.type === 'QROC')) {
@@ -676,6 +677,25 @@ export function creerBackendDemo() {
       exiger(estEquipe);
       const s = db.seances.find((x) => x.id === seanceId);
       return notesSerie(serieDe(s));
+    },
+    // Même règle que suivi_etudiants (schema.sql).
+    async suiviEtudiants() {
+      exiger(estEquipe);
+      const etudiants = db.inscrits
+        .filter((i) => i.role === 'etudiant' && i.actif && i.promo)
+        .map((i) => ({ email: i.email, prenom: i.prenom, nom: i.nom, promo: i.promo, groupe_id: i.groupe_id, groupe: db.groupes.find((g) => g.id === i.groupe_id)?.nom || null, compte: true }));
+      const finies = db.seances.filter(
+        (x) => x.epreuve && (x.categorie || 'conference') === 'conference' && !x.annulee && finie(x) && db.questions.some((q) => q.serie_id === serieDe(x))
+      );
+      const ids = new Set(finies.map((x) => x.id));
+      const copies = db.copies
+        .filter((c) => ids.has(c.seance_id))
+        .map((c) => {
+          const serie = serieDe(finies.find((x) => x.id === c.seance_id));
+          const questions = db.questions.filter((q) => q.serie_id === serie);
+          return { serie, email: c.user_id, note20: noterCopie(questions, db.corrections, c.reponses).note20 };
+        });
+      return calculerSuivi({ etudiants, epreuves: finies.map((x) => ({ serie: serieDe(x), promos: x.promos, groupes: x.groupes })), copies });
     },
     async copiesEpreuve(seanceId) {
       exiger(estEquipe);
