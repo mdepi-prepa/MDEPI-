@@ -61,6 +61,10 @@ describe('révisions J0, J7, J30', () => {
     const items = [{ nom: 'Œdème de Quincke', numero: '338', matiere: 'Pneumo' }, { nom: 'Asthme', numero: '188', matiere: 'Pneumo' }];
     expect(chercher(items, 'asthme').length).toBe(1);
     expect(chercher(items, '338')[0].nom).toBe('Œdème de Quincke');
+    expect(chercher([{ nom: 'Infections', numero: '155 / 349', matiere: 'Dermato' }], '349').length).toBe(1);
+    expect(chercher([{ nom: 'Oxygénothérapie', numero: 'HC', matiere: 'Réa' }], 'hc').length).toBe(1);
+    // Ligne incohérente (J0 faite sans date de J7) : ignorée, pas de plantage.
+    expect(semaine(new Map([['1', { cle: '1', j0: AUJ, j0_fait: AUJ, j7: null }]]), AUJ)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -95,12 +99,16 @@ describe('lecture du listing Excel', () => {
     zip.file(
       'xl/worksheets/sheet1.xml',
       '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>' +
-        '<row r="2"><c r="B2" t="s"><v>2</v></c><c r="C2"><v>152</v></c><c r="D2" t="s"><v>3</v></c><c r="E2" s="1"/></row></sheetData></worksheet>'
+        '<row r="2"><c r="B2" t="s"><v>2</v></c><c r="C2"><v>152</v></c><c r="D2" t="s"><v>3</v></c><c r="E2" s="1"/></row>' +
+        '<row r="3"><c r="B3" t="inlineStr"><is><t>Case décochée</t></is></c><c r="C3"><v>153</v></c><c r="D3" t="b"><v>0</v></c><c r="E3" t="b"><v>1</v></c></row></sheetData></worksheet>'
     );
     const feuilles = await lireXlsx(await zip.generateAsync({ type: 'uint8array' }), JSZip);
     expect(feuilles[0].nom).toBe('Cardio & pneumo');
     const { items } = lireListing(feuilles, 'D2');
-    expect(items).toMatchObject([{ matiere: 'Cardio', nom: 'Endocardite infectieuse', numero: '152', cle: '152', priorite: 'imp' }]);
+    expect(items).toMatchObject([
+      { matiere: 'Cardio', nom: 'Endocardite infectieuse', numero: '152', cle: '152', priorite: 'imp' },
+      { nom: 'Case décochée', numero: '153', priorite: 'poss' }, // FAUX ne compte pas comme « impératif »
+    ]);
   });
 });
 

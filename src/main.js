@@ -139,10 +139,16 @@ function barreMobile() {
   </header>`;
 }
 
-function ouvrirMenu(ouvert) {
+// Tiroir du téléphone. Ouvert : le reste de la page est inerte (Tab reste dans
+// le menu) ; fermé par l'utilisateur : le focus revient au bouton menu.
+function ouvrirMenu(ouvert, rendreFocus = false) {
+  const etaitDedans = !!document.activeElement?.closest?.('#menu');
   document.body.classList.toggle('menu-ouvert', ouvert);
-  racine.querySelector('[data-menu-ouvrir]')?.setAttribute('aria-expanded', String(ouvert));
+  const bouton = racine.querySelector('[data-menu-ouvrir]');
+  bouton?.setAttribute('aria-expanded', String(ouvert));
+  for (const el of racine.querySelectorAll('#contenu, .barre-mobile')) el.inert = ouvert;
   if (ouvert) racine.querySelector('#menu .nav-lien')?.focus();
+  else if (rendreFocus && etaitDedans && getComputedStyle(bouton || document.body).display !== 'none') bouton?.focus();
 }
 
 const racine = document.getElementById('app');
@@ -154,7 +160,8 @@ const app = {
     if (location.hash === '#/' + chemin) afficher();
     else location.hash = '#/' + chemin;
   },
-  rafraichir: () => afficher(),
+  // garderDefilement : on reste au même endroit de la page (case cochée en bas de liste…).
+  rafraichir: (garderDefilement = false) => afficher(garderDefilement),
   message(texte, type = 'info') {
     const t = document.createElement('div');
     t.className = 'toast ' + type;
@@ -171,8 +178,9 @@ const app = {
 
 let numeroAffichage = 0;
 
-async function afficher() {
+async function afficher(garderDefilement = false) {
   const n = ++numeroAffichage;
+  const defilement = garderDefilement === true ? window.scrollY : 0;
   const chemin = location.hash.replace(/^#\/?/, '') || 'accueil';
 
   if (!app.profil) {
@@ -224,7 +232,7 @@ async function afficher() {
   ancien.replaceWith(contenu);
   vue.monter?.(contenu);
   if (vue.titre) document.title = `${vue.titre} – MDEPi`;
-  window.scrollTo(0, 0);
+  window.scrollTo(0, defilement);
 }
 
 // Ce qui attend sur l'appareil (réponses d'épreuve, scores d'entraînement
@@ -285,7 +293,9 @@ async function demarrer() {
   // Menu : ouvrir / fermer sur téléphone, replier sur ordinateur.
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-menu-ouvrir]')) return ouvrirMenu(true);
-    if (e.target.closest('[data-menu-fermer]')) return ouvrirMenu(false);
+    if (e.target.closest('[data-menu-fermer]')) return ouvrirMenu(false, true);
+    // Lien du menu (même celui de la page affichée) : le tiroir se referme.
+    if (e.target.closest('#menu a.nav-lien')) return ouvrirMenu(false);
     if (e.target.closest('[data-menu-replier]')) {
       const replie = !racine.querySelector('.coquille')?.classList.contains('replie');
       racine.querySelector('.coquille')?.classList.toggle('replie', replie);
@@ -297,7 +307,7 @@ async function demarrer() {
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.body.classList.contains('menu-ouvert')) ouvrirMenu(false);
+    if (e.key === 'Escape' && document.body.classList.contains('menu-ouvert')) ouvrirMenu(false, true);
   });
   // Liens internes à une page (sommaire d'une copie) : défilement sans changer d'écran.
   document.addEventListener('click', (e) => {

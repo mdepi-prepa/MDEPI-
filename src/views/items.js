@@ -17,8 +17,16 @@ const ONGLETS = [
   ['chercher', 'Chercher', '#/items/chercher'],
 ];
 
-// Dernière version de chaque révision avant « Fait » : bouton « Annuler ».
+// « Annuler » après « Fait » : état d'avant (null = item pas planifié) et
+// d'après, par compte et par item. Le bouton n'apparaît que si la révision
+// n'a pas changé depuis (sinon on écraserait ce qui a été fait ailleurs).
 const annulables = new Map();
+const cleAnnul = (app, cle) => `${app.profil?.id}|${cle}`;
+const memeRev = (a, b) => ['j0', 'j7', 'j30', 'j0_fait', 'j7_fait', 'j30_fait'].every((c) => (a?.[c] || null) === (b?.[c] || null)) && (a?.supp || 0) === (b?.supp || 0);
+function annulable(app, rev) {
+  const a = annulables.get(cleAnnul(app, rev.cle));
+  return a && memeRev(a.apres, rev) ? a : null;
+}
 
 async function charger(app) {
   const [items, revs] = await Promise.all([app.api.itemsProgramme(app.profil.promo), app.api.mesRevisions()]);
@@ -75,15 +83,18 @@ async function enregistrer(app, rev) {
   }
 }
 
-async function cocher(app, revs, cle, auj) {
+// Coche l'étape en cours ; renvoie false si rien n'a été enregistré.
+// existant : la révision telle qu'en base (absente si l'item n'était pas planifié).
+async function cocher(app, revs, cle, auj, existant = revs.get(cle)) {
   const avant = revs.get(cle);
   const k = etape(avant);
-  if (k === null || k === 3) return;
+  if (k === null || k === 3) return false;
   const apres = valider(avant, auj);
-  if (!(await enregistrer(app, apres))) return;
-  annulables.set(cle, avant);
+  if (!(await enregistrer(app, apres))) return false;
+  annulables.set(cleAnnul(app, cle), { avant: existant || null, apres });
   app.message(k === 0 ? `J0 faite. J7 prévue le ${jourCourt(apres.j7)}, J30 le ${jourCourt(apres.j30)}` : k === 1 ? `J7 faite. J30 prévue le ${jourCourt(apres.j30)}` : 'J30 faite : item terminé.');
-  app.rafraichir();
+  app.rafraichir(true);
+  return true;
 }
 
 // ---------- Aujourd'hui ----------
@@ -96,7 +107,7 @@ export async function vueItems(app) {
   const retards = liste.filter((x) => x.retard).length;
   const parCleItems = new Map(parCle(items).map((it) => [it.cle, it]));
   const faites = [...revs.values()].filter((r) => [r.j0_fait, r.j7_fait, r.j30_fait].includes(auj) && parCleItems.has(r.cle));
-  const sem = semaine(revs, auj);
+  const sem = semaine(new Map([...revs].filter(([c]) => parCleItems.has(c))), auj);
   const max = Math.max(1, ...sem);
 
   const ligne = (x) => html`<div class="ligne-item${x.retard ? ' en-retard' : ''}">
@@ -111,7 +122,7 @@ export async function vueItems(app) {
     return html`<div class="ligne-item faite">
       <span class="num-item">${numeroCourt(it.numero)}</span>
       <a class="ligne-item-texte" href="${lienItem(r.cle)}"><span><span class="etape">${quoi}</span>${it.nom}</span><span class="aide">${it.matiere}</span></a>
-      ${annulables.has(r.cle) ? html`<button class="btn lien" data-annuler="${r.cle}">Annuler</button>` : html`<span class="coche">${icones.coche(18)}</span>`}
+      ${annulable(app, r) ? html`<button class="btn lien" data-annuler="${r.cle}">Annuler</button>` : html`<span class="coche">${icones.coche(18)}</span>`}
     </div>`;
   };
 
@@ -147,12 +158,22 @@ export async function vueItems(app) {
         const b = e.target.closest('[data-fait],[data-annuler]');
         if (!b || b.disabled) return;
         b.disabled = true;
-        if (b.dataset.fait) return cocher(app, revs, b.dataset.fait, auj);
+        if (b.dataset.fait) {
+          if (!(await cocher(app, revs, b.dataset.fait, auj))) b.disabled = false;
+          return;
+        }
         const cle = b.dataset.annuler;
-        if (await enregistrer(app, annulables.get(cle))) {
-          annulables.delete(cle);
-          app.rafraichir();
-        } else b.disabled = false;
+        const a = annulable(app, revs.get(cle));
+        if (!a) return app.rafraichir(true);
+        try {
+          if (a.avant) await app.api.enregistrerRevision(a.avant);
+          else await app.api.supprimerRevision(cle);
+          annulables.delete(cleAnnul(app, cle));
+          app.rafraichir(true);
+        } catch (err) {
+          app.message(err.message, 'erreur');
+          b.disabled = false;
+        }
       });
     },
   };
@@ -357,7 +378,7 @@ export async function vueItem(app, { cle }) {
       const faire = async (nouvelle, message) => {
         if (await enregistrer(app, nouvelle)) {
           if (message) app.message(message);
-          app.rafraichir();
+          app.rafraichir(true);
         }
       };
       el.addEventListener('submit', (e) => {
@@ -375,7 +396,7 @@ export async function vueItem(app, { cle }) {
         const d = b.dataset;
         b.disabled = true;
         if (d.planifier) await faire(planifier(cle, d.planifier), `J0 planifiée ${quand(d.planifier, auj) === jourCourt(d.planifier) ? 'le ' : ''}${quand(d.planifier, auj)}.`);
-        else if ('toutDeSuite' in d) await cocher(app, new Map([[cle, planifier(cle, auj)]]), cle, auj);
+        else if ('toutDeSuite' in d) await cocher(app, new Map([[cle, planifier(cle, auj)]]), cle, auj, null);
         else if ('valider' in d) await cocher(app, revs, cle, auj);
         else if (d.recaler) await faire(recaler(rev, d.recaler), `${ETAPES[k]} recalée à demain.`);
         else if ('supp' in d) await faire(ajouterSupplementaire(rev), 'Révision supplémentaire ajoutée.');
@@ -431,9 +452,11 @@ export async function bandeauTracker(app, numeroItem) {
         <span class="pile-mini"><span class="surtitre">EDN TRACKER</span><strong>${texte}</strong></span>
         ${bouton}<a class="btn lien" href="${lienItem(cle)}">Détails</a></section>`,
       monter(el) {
-        el.querySelector('[data-tracker]')?.addEventListener('click', (e) => {
-          e.currentTarget.disabled = true;
-          cocher(app, k === null ? new Map([[cle, planifier(cle, auj)]]) : revs, cle, auj);
+        el.querySelector('[data-tracker]')?.addEventListener('click', async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          const ok = k === null ? await cocher(app, new Map([[cle, planifier(cle, auj)]]), cle, auj, null) : await cocher(app, revs, cle, auj);
+          if (!ok) b.disabled = false;
         });
       },
     };

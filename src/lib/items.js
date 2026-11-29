@@ -137,8 +137,9 @@ export function semaine(revs, auj = jourLocal()) {
   const n = [0, 0, 0, 0, 0, 0, 0];
   for (const rev of revs.values()) {
     const k = etape(rev);
-    if (k === null || k === 3) continue;
-    const e = Math.max(0, ecartJours(auj, datePrevue(rev, k)));
+    const d = datePrevue(rev, k);
+    if (k === null || k === 3 || !d) continue;
+    const e = Math.max(0, ecartJours(auj, d));
     if (e < 7) n[e]++;
   }
   return n;
@@ -185,7 +186,9 @@ export const sansAccents = (t) =>
 export function chercher(items, texte) {
   const q = sansAccents(texte).trim();
   if (!q) return [];
-  return items.filter((it) => sansAccents(it.nom).includes(q) || numeroCourt(it.numero) === q || sansAccents(it.matiere) === q);
+  return items.filter(
+    (it) => sansAccents(it.nom).includes(q) || (String(it.numero).match(/\d+/g) || []).includes(q) || sansAccents(it.numero) === q || sansAccents(it.matiere) === q
+  );
 }
 
 // « 155 / 349 » → « 155 », « HC » → « HC ».
@@ -310,7 +313,8 @@ export async function lireXlsx(donnees, JSZip) {
         let val = null;
         if (type === 's') val = partages[Number(v)] ?? null;
         else if (type === 'inlineStr') val = textes(corps);
-        else if (type === 'str' || type === 'b' || type === 'e') val = v !== undefined ? entites(v) : null;
+        else if (type === 'b') val = v === '1' ? 'x' : null; // case à cocher : VRAI = « x »
+        else if (type === 'str' || type === 'e') val = v !== undefined ? entites(v) : null;
         else if (v !== undefined) val = Number(v);
         ligne[ref ? colonne(ref) : ligne.length] = val;
       }

@@ -94,7 +94,9 @@ code { background: var(--gris); padding: 1px 5px; border-radius: 5px; font-size:
   .voile-menu { position: fixed; inset: 0; z-index: 30; background: rgba(20, 20, 20, 0.4); }
   body.menu-ouvert .voile-menu { display: block; }
   body.menu-ouvert { overflow: hidden; }
-  .page { padding-top: 16px; }
+  .coquille .page { padding-top: 16px; }
+  /* Ancres et défilements automatiques : sous la barre du haut, pas derrière. */
+  html { scroll-padding-top: calc(72px + env(safe-area-inset-top)); }
 }
 @media (max-width: 899px) and (prefers-reduced-motion: reduce) { .nav, body.menu-ouvert .nav { transition: none; } }
 
@@ -510,7 +512,7 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 /* Impression (sauvegarde PDF des copies et du sujet corrigé) */
 @media print {
   body { background: #fff; font-size: 12px; }
-  .nav, .no-print, .entete .btn-icone, .toast { display: none !important; }
+  .nav, .nav-place, .barre-mobile, .voile-menu, .no-print, .entete .btn-icone, .toast { display: none !important; }
   .coquille { display: block !important; }
   #contenu { padding: 0 !important; }
   #contenu > .page { max-width: none !important; padding: 0; }

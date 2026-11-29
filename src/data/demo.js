@@ -351,6 +351,7 @@ export function creerBackendDemo() {
     mode: 'demo',
     reinitialiser() {
       db = donneesInitiales();
+      itemsCharges = null; // listes d'items rechargées dans la nouvelle base
       sauver();
       notifier('SIGNED_OUT');
     },
