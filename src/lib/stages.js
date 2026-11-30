@@ -100,9 +100,9 @@ export function verifierAvis(a) {
   return '';
 }
 
-// Rappel d'évaluation : pendant 3 semaines après la fin d'un stage, tant que
+// Rappel d'évaluation : pendant 3 jours (décision de julien du 30/11/2026) après la fin d'un stage, tant que
 // l'étudiant n'a fait aucune évaluation depuis le début de ce stage.
-export const DUREE_RAPPEL_JOURS = 21;
+export const DUREE_RAPPEL_JOURS = 3;
 export function rappelEvaluation(rotations, datesMesAvis, aujourdhui) {
   const finies = (rotations || []).filter((r) => r.fin < aujourdhui).sort((a, b) => a.fin.localeCompare(b.fin));
   const r = finies[finies.length - 1];

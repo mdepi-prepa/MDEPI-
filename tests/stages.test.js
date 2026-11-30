@@ -41,13 +41,13 @@ describe('évaluations de stage', () => {
 
 describe('rappel d’évaluation après la fin d’un stage', () => {
   const rot = [{ numero: 1, debut: '2026-09-16', fin: '2026-11-08' }, { numero: 2, debut: '2026-11-09', fin: '2027-01-03' }];
-  it('pendant 3 semaines après la fin, pas pendant le stage ni après', () => {
+  it('pendant 3 jours après la fin, pas pendant le stage ni après', () => {
     expect(rappelEvaluation(rot, [], '2026-11-08')).toBe(null);
     expect(rappelEvaluation(rot, [], '2026-11-09')?.numero).toBe(1);
-    expect(rappelEvaluation(rot, [], '2026-11-29')?.numero).toBe(1);
-    expect(rappelEvaluation(rot, [], '2026-11-30')).toBe(null);
-    expect(rappelEvaluation(rot, [], '2027-01-10')?.numero).toBe(2);
-    expect(rappelEvaluation([], [], '2027-01-10')).toBe(null);
+    expect(rappelEvaluation(rot, [], '2026-11-11')?.numero).toBe(1);
+    expect(rappelEvaluation(rot, [], '2026-11-12')).toBe(null);
+    expect(rappelEvaluation(rot, [], '2027-01-05')?.numero).toBe(2);
+    expect(rappelEvaluation([], [], '2027-01-05')).toBe(null);
   });
   it('disparaît dès une évaluation faite depuis le début de ce stage', () => {
     expect(rappelEvaluation(rot, ['2026-10-01'], '2026-11-10')).toBe(null);
