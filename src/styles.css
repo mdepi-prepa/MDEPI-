@@ -801,3 +801,24 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .rappel-stage strong { font-size: 15px; color: var(--titre); }
 .rappel-stage-icone { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: var(--petrole); display: grid; place-items: center; }
 .actions-rappel { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+
+/* ---------- Back-office EDN Tracker : modification des items ---------- */
+.puces-retour { flex-wrap: wrap; overflow: visible; }
+.lien-matiere { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c3d0d7; }
+.tableau tr.ligne-choisie td { background: color-mix(in srgb, var(--accent) 10%, #fff); }
+.titre-matiere-admin { margin: 0; font-size: 16px; display: flex; align-items: baseline; gap: 8px; }
+.liste-items-admin { list-style: none; margin: 0; padding: 0; }
+.item-admin { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bord-2); font-size: 14px; }
+.item-admin > .pile-mini { flex: 1; min-width: 0; gap: 3px; }
+.item-admin.en-edition { display: block; }
+.num-item-admin { flex: none; min-width: 44px; font-weight: 700; color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.item-admin .actions-ligne { display: flex; flex: none; }
+.form-item-admin { display: flex; flex-direction: column; gap: 10px; padding: 12px; margin: 4px 0; border-radius: 12px; background: #f6f9fa; border: 1px solid var(--bord); }
+.grille-item-admin { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 700px) { .grille-item-admin { grid-template-columns: repeat(4, 1fr); } .grille-item-admin label:nth-child(2) { grid-column: span 3; } }
+.form-item-admin .actions > .btn { flex: 0 1 auto; }
+@media (max-width: 560px) {
+  .item-admin { flex-wrap: wrap; gap: 0 12px; }
+  .item-admin .actions-ligne { width: 100%; padding-left: 56px; gap: 14px; }
+  .item-admin .btn.lien { min-height: 32px; padding: 0; font-size: 13px; }
+}

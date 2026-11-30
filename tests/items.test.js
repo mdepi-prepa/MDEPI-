@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { programmePour, planifier, valider, recaler, etape, aReviser, semaine, revisionsSemaine, bilanMatiere, messagePlanification, lireListing, lireXlsx, ajouterJours, ecartJours, quand, numeroCourt, chercher } from '../src/lib/items.js';
+import { programmePour, planifier, valider, recaler, etape, aReviser, semaine, revisionsSemaine, bilanMatiere, messagePlanification, lireListing, lireXlsx, ajouterJours, ecartJours, quand, numeroCourt, chercher, enregistrerItem, supprimerItem } from '../src/lib/items.js';
 
 const AUJ = '2026-11-29';
 
@@ -127,5 +127,47 @@ describe('listes par promo', () => {
     expect(programmePour('D1', l).map((x) => x.nom)).toEqual(['c', 'd']);
     expect(programmePour('D4', l).map((x) => x.nom)).toEqual(['c', 'b', 'd', 'a']);
     expect(programmePour('D3', l).map((x) => x.nom)).toEqual(['a']);
+  });
+});
+
+describe('modification à la main de la liste (back-office)', () => {
+  const liste = [
+    { id: 'a', matiere: 'Cardio', ordre: 0, numero: '231', cle: '231', nom: 'Rétrécissement aortique', priorite: 'imp', college: '', ete: false, note: '' },
+    { id: 'b', matiere: 'Cardio', ordre: 1, numero: '232', cle: '232', nom: 'Insuffisance cardiaque', priorite: '', college: '', ete: false, note: '' },
+    { id: 'c', matiere: 'Pneumo', ordre: 2, numero: '203', cle: '203', nom: 'Opacités', priorite: 'poss', college: '', ete: true, note: '' },
+  ];
+  const champs = (it, autres = {}) => ({ ...it, ...autres });
+
+  it("garde la clé (et donc les révisions) quand seul l'intitulé ou la consigne change", () => {
+    const { items } = enregistrerItem(liste, 'b', champs(liste[1], { nom: 'Insuffisance cardiaque aiguë', priorite: 'imp' }));
+    expect(items[1]).toMatchObject({ id: 'b', cle: '232', nom: 'Insuffisance cardiaque aiguë', priorite: 'imp', ordre: 1 });
+    expect(items).toHaveLength(3);
+  });
+
+  it('nouvelle clé quand le n° change, refus si la matière a déjà cet item', () => {
+    expect(enregistrerItem(liste, 'b', champs(liste[1], { numero: '233' })).items[1].cle).toBe('233');
+    expect(enregistrerItem(liste, 'b', champs(liste[1], { numero: '231' })).items[1].cle).toBe('231-insuffisance-cardiaque');
+    const r = enregistrerItem(liste, null, { matiere: 'cardio', numero: '231', nom: 'Rétrécissement aortique' });
+    expect(r.items.find((i) => !i.id)).toMatchObject({ matiere: 'Cardio', cle: '231-retrecissement-aortique' });
+  });
+
+  it("ajoute un item à la fin de sa matière, ou d'une nouvelle matière", () => {
+    const { items } = enregistrerItem(liste, null, { matiere: 'Cardio', numero: '', nom: 'ECG', priorite: 'coll', college: 'Cardio' });
+    expect(items.map((i) => i.nom)).toEqual(['Rétrécissement aortique', 'Insuffisance cardiaque', 'ECG', 'Opacités']);
+    expect(items[2]).toMatchObject({ numero: 'HC', cle: 'hc-ecg', ordre: 2 });
+    const n = enregistrerItem(liste, null, { matiere: 'Neuro', numero: '334', nom: 'AVC' }).items;
+    expect(n[3]).toMatchObject({ matiere: 'Neuro', cle: '334', ordre: 3 });
+  });
+
+  it("déplace l'item à la fin de sa nouvelle matière, et refuse un intitulé vide", () => {
+    const { items } = enregistrerItem(liste, 'a', champs(liste[0], { matiere: 'Pneumo' }));
+    expect(items.map((i) => i.id)).toEqual(['b', 'c', 'a']);
+    expect(items[2].cle).toBe('231');
+    expect(enregistrerItem(liste, 'a', champs(liste[0], { nom: '  ' })).erreur).toMatch(/intitulé/);
+    expect(enregistrerItem(liste, 'zz', champs(liste[0])).erreur).toBeTruthy();
+  });
+
+  it('supprime un item et renumérote', () => {
+    expect(supprimerItem(liste, 'a').map((i) => [i.id, i.ordre])).toEqual([['b', 0], ['c', 1]]);
   });
 });

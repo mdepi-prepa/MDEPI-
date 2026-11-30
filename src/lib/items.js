@@ -341,3 +341,62 @@ export async function lireXlsx(donnees, JSZip) {
   }
   return feuilles;
 }
+
+// ---------- Modification à la main d'une liste (back-office) ----------
+// La liste modifiée est renvoyée entière, dans l'ordre, puis enregistrée comme
+// un import (remplacerProgramme). La clé d'un item déjà là est gardée tant
+// que son n° ne change pas : les révisions des étudiants le suivent.
+
+function nouvelleCle(it, autres) {
+  const n = numeroPrincipal(it.numero);
+  if (n === null) return `hc-${slug(it.nom)}`;
+  const decoupe = autres.some((a) => a.matiere === it.matiere && numeroPrincipal(a.numero) === n);
+  return decoupe ? `${n}-${slug(it.nom)}` : String(n);
+}
+
+const renumeroter = (liste) => liste.map((it, ordre) => ({ ...it, ordre }));
+
+// id : item modifié (null pour un nouvel item). Renvoie { items } ou { erreur }.
+export function enregistrerItem(items, id, champs) {
+  const liste = [...items].sort((a, b) => a.ordre - b.ordre);
+  const i = id == null ? -1 : liste.findIndex((it) => it.id === id);
+  if (id != null && i < 0) return { erreur: "Cet item n'est plus dans la liste : rechargez la page." };
+  const ancien = i >= 0 ? liste[i] : null;
+  const priorite = ['imp', 'poss', 'coll'].includes(champs.priorite) ? champs.priorite : '';
+  const it = {
+    ...(ancien || {}),
+    matiere: texte(champs.matiere).replace(/\s+/g, ' '),
+    numero: texte(champs.numero) || 'HC',
+    nom: texte(champs.nom).replace(/\s+/g, ' '),
+    priorite,
+    college: texte(champs.college),
+    ete: !!champs.ete,
+    note: texte(champs.note),
+  };
+  if (!it.nom) return { erreur: "Indiquez l'intitulé de l'item." };
+  if (!it.matiere) return { erreur: 'Indiquez la matière.' };
+  // Même matière écrite autrement (« cardio ») : on reprend l'orthographe de la liste.
+  const memeMatiere = liste.find((a) => sansAccents(a.matiere).trim() === sansAccents(it.matiere));
+  if (memeMatiere) it.matiere = memeMatiere.matiere;
+  const autres = liste.filter((_, k) => k !== i);
+  const garder = ancien && numeroPrincipal(ancien.numero) === numeroPrincipal(it.numero);
+  it.cle = garder ? ancien.cle : nouvelleCle(it, autres);
+  const doublon = autres.find((a) => a.matiere === it.matiere && a.cle === it.cle);
+  if (doublon) return { erreur: `${it.matiere} contient déjà l'item ${doublon.numero} « ${doublon.nom} ».` };
+
+  if (ancien && ancien.matiere === it.matiere) {
+    autres.splice(i, 0, it); // reste à sa place
+  } else {
+    // Nouvel item ou changement de matière : à la fin de la matière (nouvelle matière : à la fin de la liste).
+    let fin = -1;
+    autres.forEach((a, k) => {
+      if (a.matiere === it.matiere) fin = k;
+    });
+    autres.splice(fin < 0 ? autres.length : fin + 1, 0, it);
+  }
+  return { items: renumeroter(autres) };
+}
+
+export function supprimerItem(items, id) {
+  return renumeroter([...items].sort((a, b) => a.ordre - b.ordre).filter((it) => it.id !== id));
+}
