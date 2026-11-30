@@ -145,6 +145,23 @@ export function semaine(revs, auj = jourLocal()) {
   return n;
 }
 
+// Items prévus pour chacun des 7 prochains jours (même découpage que
+// semaine() : le jour 0 contient aussi les retards, en tête).
+export function revisionsSemaine(items, revs, auj = jourLocal()) {
+  const jours = [[], [], [], [], [], [], []];
+  for (const it of parCle(items)) {
+    const rev = revs.get(it.cle);
+    const k = etape(rev);
+    if (k === null || k === 3) continue;
+    const d = datePrevue(rev, k);
+    if (!d) continue;
+    const e = Math.max(0, ecartJours(auj, d));
+    if (e < 7) jours[e].push({ item: it, rev, etape: k, date: d, retard: d < auj });
+  }
+  for (const j of jours) j.sort((a, b) => a.date.localeCompare(b.date) || a.etape - b.etape || String(a.item.numero).localeCompare(String(b.item.numero), 'fr', { numeric: true }));
+  return jours;
+}
+
 // Avancement d'une matière (comme Notion : la barre compte les J0 faites).
 export function bilanMatiere(items, revs) {
   let j0 = 0;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { programmePour, planifier, valider, recaler, etape, aReviser, semaine, bilanMatiere, messagePlanification, lireListing, lireXlsx, ajouterJours, ecartJours, quand, numeroCourt, chercher } from '../src/lib/items.js';
+import { programmePour, planifier, valider, recaler, etape, aReviser, semaine, revisionsSemaine, bilanMatiere, messagePlanification, lireListing, lireXlsx, ajouterJours, ecartJours, quand, numeroCourt, chercher } from '../src/lib/items.js';
 
 const AUJ = '2026-11-29';
 
@@ -43,6 +43,10 @@ describe('révisions J0, J7, J30', () => {
       ['203', 0, false],
     ]);
     expect(semaine(revs, AUJ)).toEqual([2, 0, 0, 1, 0, 0, 0]);
+    const js = revisionsSemaine(items, revs, AUJ);
+    expect(js.map((j) => j.length)).toEqual(semaine(revs, AUJ));
+    expect(js[0].map((x) => x.item.cle)).toEqual(['152', '203']);
+    expect(js[3].map((x) => [x.item.cle, x.etape, x.retard])).toEqual([['9', 0, false]]);
     expect(bilanMatiere(items.slice(2), revs)).toEqual({ n: 2, j0: 1, planifies: 2, termines: 0 });
     expect(messagePlanification({ n: 4, planifies: 0 })).toBe('Aucune révision planifiée');
     expect(messagePlanification({ n: 4, planifies: 1 })).toBe('Planification : 25 %');

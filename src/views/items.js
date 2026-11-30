@@ -7,7 +7,7 @@ import { icones } from '../lib/icones.js';
 import { estEquipe } from '../lib/acces.js';
 import {
   ETAPES, PRIORITES, jourLocal, ajouterJours, jourCourt, quand, etape, datePrevue, planifier, valider, recaler,
-  ajouterSupplementaire, aReviser, semaine, bilanMatiere, messagePlanification, grouperMatieres, chercher, numeroCourt, numeroPrincipal, parCle,
+  ajouterSupplementaire, aReviser, revisionsSemaine, bilanMatiere, messagePlanification, grouperMatieres, chercher, numeroCourt, numeroPrincipal, parCle,
 } from '../lib/items.js';
 import { enTete, vide } from './commun.js';
 
@@ -97,18 +97,26 @@ async function cocher(app, revs, cle, auj, existant = revs.get(cle)) {
   return true;
 }
 
+// « mercredi 2 décembre »
+const jourLong = (jour) => {
+  const [a, m, j] = jour.split('-').map(Number);
+  return new Date(a, m - 1, j).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+
 // ---------- Aujourd'hui ----------
 export async function vueItems(app) {
   const { items, revs } = await charger(app);
   const special = garde(app, items);
   if (special) return special;
   const auj = jourLocal();
-  const liste = aReviser(items, revs, auj);
+  const jours = revisionsSemaine(items, revs, auj);
+  const liste = jours[0];
   const retards = liste.filter((x) => x.retard).length;
   const parCleItems = new Map(parCle(items).map((it) => [it.cle, it]));
   const faites = [...revs.values()].filter((r) => [r.j0_fait, r.j7_fait, r.j30_fait].includes(auj) && parCleItems.has(r.cle));
-  const sem = semaine(new Map([...revs].filter(([c]) => parCleItems.has(c))), auj);
+  const sem = jours.map((j) => j.length);
   const max = Math.max(1, ...sem);
+  const nomJour = (i) => (i === 0 ? "aujourd'hui" : i === 1 ? 'demain' : jourLong(ajouterJours(auj, i)));
 
   const ligne = (x) => html`<div class="ligne-item${x.retard ? ' en-retard' : ''}">
     <span class="num-item">${numeroCourt(x.item.numero)}</span>
@@ -116,6 +124,12 @@ export async function vueItems(app) {
       <span class="aide">${x.item.matiere}${x.retard ? ` · en retard, prévue ${quand(x.date, auj)}` : ''}</span></a>
     <button class="btn contour btn-fait" data-fait="${x.item.cle}">Fait</button>
   </div>`;
+  // Jour à venir : pas de bouton « Fait » (on ne valide pas une révision en avance).
+  const ligneAVenir = (x) => html`<a class="ligne-item" href="${lienItem(x.item.cle)}">
+    <span class="num-item">${numeroCourt(x.item.numero)}</span>
+    <span class="ligne-item-texte"><span><span class="etape">${ETAPES[x.etape]}</span>${x.item.nom}</span><span class="aide">${x.item.matiere}</span></span>
+    <span class="chevron-ligne">${icones.chevron(16)}</span>
+  </a>`;
   const ligneFaite = (r) => {
     const it = parCleItems.get(r.cle);
     const quoi = r.j30_fait === auj ? 'J30' : r.j7_fait === auj ? 'J7' : 'J0';
@@ -142,19 +156,36 @@ export async function vueItems(app) {
               <div><b>${faites.length}</b><span>faites aujourd'hui</span></div>
             </div>
             <section class="carte pile-petite" aria-label="Révisions prévues cette semaine">
-              <span class="aide">Révisions prévues cette semaine</span>
+              <span class="aide">Révisions prévues cette semaine · touchez un jour pour voir ses items</span>
               <div class="semaine-tracker">${sem.map(
-                (n, i) => html`<div class="${i === 0 ? 'auj' : ''}"><span>${n || ''}</span><i style="height:${Math.round((56 * n) / max)}px"></i>${jourCourt(ajouterJours(auj, i)).split(' ')[0]}</div>`
+                (n, i) => html`<button type="button" class="${i === 0 ? 'auj choisi' : ''}" data-jour="${i}" aria-pressed="${i === 0}" aria-label="${nomJour(i)} : ${n} révision${n > 1 ? 's' : ''}"><span>${n || ''}</span><i style="height:${Math.round((56 * n) / max)}px"></i>${jourCourt(ajouterJours(auj, i)).split(' ')[0]}</button>`
               )}</div>
             </section>
-            <section class="pile-petite">
-              <h2 class="titre-section">À réviser aujourd'hui</h2>
-              ${liste.length ? html`<div class="carte liste">${liste.map(ligne)}</div>` : html`<div class="carte">${vide("Rien à réviser aujourd'hui. Bravo !")}</div>`}
-            </section>
-            ${faites.length ? html`<section class="pile-petite"><h2 class="titre-section">Faites aujourd'hui</h2><div class="carte liste">${faites.map(ligneFaite)}</div></section>` : ''}`}
+            <div data-jour-liste="0">
+              <section class="pile-petite">
+                <h2 class="titre-section">À réviser aujourd'hui</h2>
+                ${liste.length ? html`<div class="carte liste">${liste.map(ligne)}</div>` : html`<div class="carte">${vide("Rien à réviser aujourd'hui. Bravo !")}</div>`}
+              </section>
+              ${faites.length ? html`<section class="pile-petite"><h2 class="titre-section">Faites aujourd'hui</h2><div class="carte liste">${faites.map(ligneFaite)}</div></section>` : ''}
+            </div>
+            ${jours.slice(1).map((j, k) => html`<section class="pile-petite" data-jour-liste="${k + 1}" hidden>
+              <h2 class="titre-section">À réviser ${nomJour(k + 1)}</h2>
+              ${j.length ? html`<div class="carte liste">${j.map(ligneAVenir)}</div>` : html`<div class="carte">${vide('Aucune révision prévue ce jour-là.')}</div>`}
+              <button type="button" class="btn lien" data-jour="0">Revenir à aujourd'hui</button>
+            </section>`)}`}
     </div>`,
     monter(el) {
       el.addEventListener('click', async (e) => {
+        const j = e.target.closest('[data-jour]');
+        if (j) {
+          const n = j.dataset.jour;
+          el.querySelectorAll('.semaine-tracker [data-jour]').forEach((x) => {
+            x.classList.toggle('choisi', x.dataset.jour === n);
+            x.setAttribute('aria-pressed', x.dataset.jour === n);
+          });
+          el.querySelectorAll('[data-jour-liste]').forEach((x) => { x.hidden = x.dataset.jourListe !== n; });
+          return;
+        }
         const b = e.target.closest('[data-fait],[data-annuler]');
         if (!b || b.disabled) return;
         b.disabled = true;
