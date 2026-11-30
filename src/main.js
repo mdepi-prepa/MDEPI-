@@ -3,7 +3,7 @@ import './styles.css';
 import { creerBackend } from './data/index.js';
 import { html } from './lib/html.js';
 import { icones } from './lib/icones.js';
-import { logoCompact, logoComplet, logoPouls, logoSymbole } from './lib/logo.js';
+import { logoCompact, logoPouls, logoSymbole } from './lib/logo.js';
 import { couleurPromo } from './lib/promos.js';
 import { estEquipe } from './lib/acces.js';
 import { vueConnexion } from './views/connexion.js';
@@ -134,12 +134,8 @@ function navigation(app, actif) {
   const equipe = estEquipe(app.profil);
   const lien = (cle, libelle, icone) => html`<a href="#/${cle}" class="nav-lien${actif === cle ? ' actif' : ''}" title="${libelle}" ${actif === cle ? html`aria-current="page"` : ''}>
       ${icone(22)}<span class="nav-libelle">${libelle}</span></a>`;
-  return html`<nav class="nav marque-a" id="menu" aria-label="Navigation principale">
+  return html`<nav class="nav" id="menu" aria-label="Navigation principale">
     <div class="nav-marque">
-      <a href="#/accueil" class="nav-carte" aria-label="MDEPi, accueil">
-        <span class="nav-logo-grand">${logoComplet()}</span>
-        <span class="nav-logo-mini">${logoPouls()}</span>
-      </a>
       <a href="#/accueil" class="nav-signature" aria-label="MDEPi, accueil">
         <span class="nav-trace">${logoSymbole()}</span>
         <span class="nav-nom">MDEPi</span>
