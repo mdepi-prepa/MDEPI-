@@ -908,6 +908,11 @@ export function creerBackendDemo() {
       else db.avisStages.push({ id: uid(), ...ligne });
       sauver();
     },
+    async mesDatesAvisStages() {
+      await chargerStages();
+      const p = profil();
+      return db.avisStages.filter((a) => a.user_id === p?.email).map((a) => a.date);
+    },
     async supprimerAvisStage(cle) {
       await chargerStages();
       const p = profil();

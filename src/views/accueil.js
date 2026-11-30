@@ -8,10 +8,11 @@ import { badgePromo, boutonZoom, vide } from './commun.js';
 import { qcmLibre } from '../lib/qcm.js';
 import { sectionPlanningGlobal, monterPlanningGlobal } from './planning-global.js';
 import { carteRevisionsDuJour } from './items.js';
+import { bandeauRappelStage, monterRappelStage } from './stages.js';
 
 export async function vueAccueil(app) {
   const p = app.profil;
-  const [toutes, annonces, lues, carteTracker] = await Promise.all([app.api.seances(), app.api.annonces(), app.api.annoncesLues(), carteRevisionsDuJour(app)]);
+  const [toutes, annonces, lues, carteTracker, rappelStage] = await Promise.all([app.api.seances(), app.api.annonces(), app.api.annoncesLues(), carteRevisionsDuJour(app), bandeauRappelStage(app)]);
   const seances = toutes.filter((s) => !qcmLibre(s));
   const maintenant = new Date();
   const prochaine = seances.find((s) => !s.annulee && new Date(s.fin) > maintenant);
@@ -37,6 +38,8 @@ export async function vueAccueil(app) {
       (s) => html`<a class="alerte" href="#/seance/${s.id}">
         <strong>${s.annulee ? 'Annulée' : 'Changement'}</strong> · ${s.titre} (${dateLongue(s.debut)})</a>`
     )}
+
+    ${rappelStage}
 
     ${prochaine
       ? html`<section class="carte-noire" aria-label="Prochaine séance">
@@ -91,5 +94,8 @@ export async function vueAccueil(app) {
     ${estEquipe(p) ? html`<a href="#/admin" class="carte lien-ligne">${icones.outils(18)}<span>Ouvrir le back-office</span>${icones.chevron(16)}</a>` : ''}
   </div>`;
 
-  return { html: vue, titre: 'Accueil', monter: (el) => monterPlanningGlobal(el, app) };
+  return { html: vue, titre: 'Accueil', monter: (el) => {
+    monterPlanningGlobal(el, app);
+    monterRappelStage(el);
+  } };
 }

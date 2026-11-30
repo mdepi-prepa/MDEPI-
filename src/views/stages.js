@@ -10,8 +10,9 @@ import { couleurPromo, PROMOS } from '../lib/promos.js';
 import { enTete, vide } from './commun.js';
 import {
   LISTES_PROMO, listePourPromo, RUBRIQUES_AVIS, SATISFACTION, libelleDateAvis, syntheseAvis, avisParService,
-  grouperPostes, noteAffichee, niveauNote, verifierAvis, texteRecherche, sansAccents, comparerDates,
+  grouperPostes, noteAffichee, niveauNote, verifierAvis, texteRecherche, sansAccents, comparerDates, rappelEvaluation,
 } from '../lib/stages.js';
+import { jourLocal } from '../lib/items.js';
 import { SCORES, SPECIALITES_SCORES, trouverScore, calculerScore, interpreterScore, maximumScore } from '../lib/scores.js';
 
 const ONGLETS = [
@@ -28,11 +29,56 @@ const pastilleNote = (n, grand = false) =>
 const places = (p) => (p.p1 === p.p2 ? `${p.p1} place${p.p1 > 1 ? 's' : ''} par période` : `${p.p1} places en P1, ${p.p2} en P2`);
 
 // ---------------------------------------------------------------------------
+// Rappel après la fin d'un stage (Accueil et onglet Stages). « Plus tard »
+// le cache sur cet appareil pour ce stage-là ; il disparaît partout dès que
+// l'étudiant a fait une évaluation.
+// ---------------------------------------------------------------------------
+const cleMasque = (promo, r) => `mdepi-rappel-stage-${promo}-${r.fin}`;
+export async function bandeauRappelStage(app) {
+  const promo = app.profil?.promo;
+  if (!promo || !LISTES_PROMO.some(([p]) => p === promo)) return '';
+  try {
+    const [liste, dates] = await Promise.all([app.api.listeStages(promo), app.api.mesDatesAvisStages()]);
+    const r = rappelEvaluation(liste?.rotations, dates, jourLocal());
+    if (!r) return '';
+    try {
+      if (localStorage.getItem(cleMasque(promo, r))) return '';
+    } catch {
+      /* ignoré */
+    }
+    return html`<section class="carte rappel-stage" data-rappel-stage="${cleMasque(promo, r)}" aria-label="Évaluer votre stage">
+      <span class="rappel-stage-icone">${icones.stage(22)}</span>
+      <div class="pile-mini">
+        <strong>Votre stage n°${r.numero} est terminé</strong>
+        <span>Il s'est fini le ${libelleDateAvis(r.fin)}. Prenez 3 minutes pour évaluer votre service : votre avis aide les promos suivantes à choisir.</span>
+        <div class="actions-rappel">
+          <a class="btn plein petit" href="#/stages">Évaluer mon stage</a>
+          <button type="button" class="btn lien" data-rappel-plus-tard>Plus tard</button>
+        </div>
+      </div>
+    </section>`;
+  } catch {
+    return ''; // jamais bloquant pour l'écran qui l'affiche
+  }
+}
+export function monterRappelStage(el) {
+  el.querySelector('[data-rappel-plus-tard]')?.addEventListener('click', () => {
+    const b = el.querySelector('[data-rappel-stage]');
+    try {
+      localStorage.setItem(b.dataset.rappelStage, '1');
+    } catch {
+      /* ignoré */
+    }
+    b.remove();
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Liste des postes (sous-onglet Évaluation de stage)
 // ---------------------------------------------------------------------------
 export async function vueStages(app, { promo } = {}) {
   const cible = promo && PROMOS[promo] ? listePourPromo(promo) : listePourPromo(app.profil.promo);
-  const [liste, services, avis] = await Promise.all([app.api.listeStages(cible), app.api.servicesStages(), app.api.avisStages()]);
+  const [liste, services, avis, rappel] = await Promise.all([app.api.listeStages(cible), app.api.servicesStages(), app.api.avisStages(), bandeauRappelStage(app)]);
   const parService = avisParService(avis);
   const mesAvis = avis.filter((a) => a.moi);
   const toutesDates = avis.map((a) => a.date).filter(Boolean).sort(comparerDates);
@@ -79,7 +125,9 @@ export async function vueStages(app, { promo } = {}) {
       ${mesAvis.length
         ? html`<a class="carte mes-evals" href="#/stage/${mesAvis[0].cle}">${icones.coche(18)}
             <span>Vous avez évalué ${mesAvis.length} stage${mesAvis.length > 1 ? 's' : ''}. Merci !</span>${icones.chevron(16)}</a>`
-        : html`<div class="carte invitation-eval">${icones.stage(20)}<span>Votre stage se termine ? Ouvrez son service et touchez <strong>Évaluer ce stage</strong> : votre avis aide les promos suivantes.</span></div>`}
+        : rappel
+          ? ''
+          : html`<div class="carte invitation-eval">${icones.stage(20)}<span>Votre stage se termine ? Ouvrez son service et touchez <strong>Évaluer ce stage</strong> : votre avis aide les promos suivantes.</span></div>`}
       <div class="barre-filtres">
         <label class="champ champ-flex"><span class="sr">Rechercher un service</span>
           <input type="search" data-recherche placeholder="Rechercher (chef, spécialité, hôpital)" autocomplete="off"></label>
@@ -113,6 +161,7 @@ export async function vueStages(app, { promo } = {}) {
     : vide('Pas encore de liste de postes pour cette promo.');
 
   function monter(el) {
+    monterRappelStage(el);
     const recherche = el.querySelector('[data-recherche]');
     const tri = el.querySelector('[data-tri]');
     let filtre = '';
@@ -167,6 +216,7 @@ export async function vueStages(app, { promo } = {}) {
     html: html`<div class="page page-stages">
       ${enTete('Stages', app.profil)}
       ${segments('evaluation')}
+      ${rappel}
       ${choixPromo}
       ${contenu}
     </div>`,

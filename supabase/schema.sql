@@ -1247,6 +1247,9 @@ create table if not exists public.stages_listes (
   postes jsonb not null default '[]'::jsonb check (jsonb_typeof(postes) = 'array'),
   maj timestamptz not null default now()
 );
+-- Calendrier de rotation de la promo : [{numero, debut, fin}] (dates AAAA-MM-JJ),
+-- pour rappeler aux étudiants d'évaluer leur stage quand il se termine.
+alter table public.stages_listes add column if not exists rotations jsonb not null default '[]'::jsonb;
 alter table public.stages_listes enable row level security;
 drop policy if exists stages_listes_lecture on public.stages_listes;
 create policy stages_listes_lecture on public.stages_listes for select to authenticated using (public.est_actif());

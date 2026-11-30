@@ -1,6 +1,6 @@
 // Onglet Stages : synthèse des avis et calcul des scores médicaux.
 import { describe, it, expect } from 'vitest';
-import { syntheseAvis, libelleDateAvis, comparerDates, verifierAvis, listePourPromo, avisParService } from '../src/lib/stages.js';
+import { rappelEvaluation, syntheseAvis, libelleDateAvis, comparerDates, verifierAvis, listePourPromo, avisParService } from '../src/lib/stages.js';
 import { SCORES, trouverScore, calculerScore, interpreterScore, maximumScore } from '../src/lib/scores.js';
 import { STAGES_DEMO } from '../src/data/demo-stages.js';
 
@@ -36,6 +36,33 @@ describe('évaluations de stage', () => {
     for (const l of Object.values(listes)) for (const p of l.postes) expect(services[p.cle], p.cle).toBeTruthy();
     for (const a of avis) expect(services[a.cle], a.cle).toBeTruthy();
     for (const a of avis) if (a.note != null) expect(a.note >= 0 && a.note <= 10).toBe(true);
+  });
+});
+
+describe('rappel d’évaluation après la fin d’un stage', () => {
+  const rot = [{ numero: 1, debut: '2026-09-16', fin: '2026-11-08' }, { numero: 2, debut: '2026-11-09', fin: '2027-01-03' }];
+  it('pendant 3 semaines après la fin, pas pendant le stage ni après', () => {
+    expect(rappelEvaluation(rot, [], '2026-11-08')).toBe(null);
+    expect(rappelEvaluation(rot, [], '2026-11-09')?.numero).toBe(1);
+    expect(rappelEvaluation(rot, [], '2026-11-29')?.numero).toBe(1);
+    expect(rappelEvaluation(rot, [], '2026-11-30')).toBe(null);
+    expect(rappelEvaluation(rot, [], '2027-01-10')?.numero).toBe(2);
+    expect(rappelEvaluation([], [], '2027-01-10')).toBe(null);
+  });
+  it('disparaît dès une évaluation faite depuis le début de ce stage', () => {
+    expect(rappelEvaluation(rot, ['2026-10-01'], '2026-11-10')).toBe(null);
+    expect(rappelEvaluation(rot, ['2026-09-01'], '2026-11-10')?.numero).toBe(1);
+    expect(rappelEvaluation(rot, ['2026-11-07'], '2027-01-05')?.numero).toBe(2);
+  });
+  it('calendriers 2026-2027 chargés pour D2, D3 et D4', () => {
+    for (const p of ['D2', 'D3', 'D4']) {
+      const r = STAGES_DEMO.listes[p].rotations;
+      expect(r.length).toBeGreaterThan(3);
+      r.forEach((x, i) => {
+        expect(x.debut < x.fin).toBe(true);
+        if (i) expect(r[i - 1].fin < x.debut).toBe(true);
+      });
+    }
   });
 });
 

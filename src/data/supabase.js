@@ -465,7 +465,7 @@ export function creerBackendSupabase(url, cleAnon) {
     // ---------- Stages ----------
     // Base pas encore mise à jour (tables absentes) : listes vides plutôt qu'une erreur.
     async listeStages(promo) {
-      const r = await sb.from('stages_listes').select('promo,titre,periode,version,postes').eq('promo', promo).maybeSingle();
+      const r = await sb.from('stages_listes').select('promo,titre,periode,version,postes,rotations').eq('promo', promo).maybeSingle();
       if (r.error && absente(r.error, 'stages_listes')) return null;
       return verifier(r);
     },
@@ -487,6 +487,14 @@ export function creerBackendSupabase(url, cleAnon) {
       const existant = verifier(await sb.from('stages_avis').select('id').eq('user_id', user_id).eq('cle', cle).maybeSingle());
       if (existant) verifier(await sb.from('stages_avis').update({ note, periode, champs }).eq('id', existant.id));
       else verifier(await sb.from('stages_avis').insert({ cle, note, periode, champs }));
+    },
+    // Dates de ses propres évaluations (rappel de fin de stage).
+    async mesDatesAvisStages() {
+      const user_id = await moi();
+      if (!user_id) return [];
+      const r = await sb.from('stages_avis').select('date').eq('user_id', user_id);
+      if (r.error && absente(r.error, 'stages_avis')) return [];
+      return verifier(r).map((x) => x.date);
     },
     async supprimerAvisStage(cle) {
       const user_id = await moi();

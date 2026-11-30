@@ -797,3 +797,7 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .resultat-score.grave { background: var(--faux-fond); border-color: color-mix(in srgb, var(--faux) 30%, #fff); color: var(--faux); }
 .resultat-score.ok .total-score, .resultat-score.moyen .total-score, .resultat-score.grave .total-score { color: inherit; }
 @media (max-width: 899px) { .resultat-score { padding: 10px 14px; flex-direction: row; align-items: center; gap: 12px; font-size: 13.5px; line-height: 1.35; } .resultat-score .total-score { font-size: 26px; flex: none; } }
+.rappel-stage { display: flex; gap: 12px; align-items: flex-start; background: color-mix(in srgb, var(--turquoise) 18%, #fff); border-color: color-mix(in srgb, var(--turquoise) 55%, #fff); color: var(--turquoise-texte); font-size: 14px; }
+.rappel-stage strong { font-size: 15px; color: var(--titre); }
+.rappel-stage-icone { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: var(--petrole); display: grid; place-items: center; }
+.actions-rappel { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }

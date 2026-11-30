@@ -100,6 +100,18 @@ export function verifierAvis(a) {
   return '';
 }
 
+// Rappel d'évaluation : pendant 3 semaines après la fin d'un stage, tant que
+// l'étudiant n'a fait aucune évaluation depuis le début de ce stage.
+export const DUREE_RAPPEL_JOURS = 21;
+export function rappelEvaluation(rotations, datesMesAvis, aujourdhui) {
+  const finies = (rotations || []).filter((r) => r.fin < aujourdhui).sort((a, b) => a.fin.localeCompare(b.fin));
+  const r = finies[finies.length - 1];
+  if (!r) return null;
+  if ((Date.parse(aujourdhui) - Date.parse(r.fin)) / 86400000 > DUREE_RAPPEL_JOURS) return null;
+  if ((datesMesAvis || []).some((d) => d && d >= r.debut)) return null;
+  return r;
+}
+
 const sansAccents = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export const texteRecherche = (p) => sansAccents(`${p.chef} ${p.specialite} ${p.hopital} ${p.groupe || ''}`);
 export { sansAccents };
