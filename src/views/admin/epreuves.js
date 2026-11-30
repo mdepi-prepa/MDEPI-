@@ -9,8 +9,12 @@ import { dateCourte, plageHoraire } from '../../lib/dates.js';
 import { enteteAdmin } from './index.js';
 import { vide } from '../commun.js';
 import { CATEGORIES, categorieDe } from '../../lib/qcm.js';
+import { sansAccents } from '../../lib/stages.js';
 
 const serieDe = (s) => s.serie || s.id;
+// Auteur d'une épreuve : nom enregistré par la base à la création
+// (colonne cree_par_nom) ; les épreuves plus anciennes n'en ont pas.
+const auteur = (s) => (s.cree_par_nom || '').trim();
 
 export async function vueAdminEpreuves(app) {
   const [seances, groupes] = await Promise.all([app.api.seances(), app.api.groupes()]);
@@ -31,21 +35,25 @@ export async function vueAdminEpreuves(app) {
   }
 
   const tableau = (liste) => html`<div class="tableau-defile"><table class="tableau">
-    <thead><tr><th>Groupes et dates</th><th>Épreuve</th><th>QCM</th><th>Documents</th><th></th></tr></thead>
+    <thead><tr><th>Groupes et dates</th><th>Épreuve</th><th>QCM</th><th>Documents</th><th>Créée par</th><th></th></tr></thead>
     <tbody>${liste.map((dates) => {
       const s = dates.find((x) => x.id === serieDe(x)) || dates[0];
       const finie = dates.every((x) => x.annulee || new Date(x.fin) <= maintenant);
       const docs = dates.reduce((n, x) => n + x._docs, 0);
-      return html`<tr class="${finie ? 'passee' : ''}">
+      const sousTitre = categorieDe(s) === 'conference' ? s.lieu : CATEGORIES[categorieDe(s)] + ' · ' + (s.matiere || '');
+      // Texte cherché : titre, matière, lieu, type, groupes et auteur.
+      const cherche = sansAccents([s.titre, s.matiere, s.lieu, CATEGORIES[categorieDe(s)], auteur(s), ...dates.map(nomsGroupes)].join(' '));
+      return html`<tr class="${finie ? 'passee' : ''}" data-cherche="${cherche}">
         <td><div class="pile-mini">${dates.map(
           (x) => html`<a href="#/admin/seances/${x.id}" class="lien-date"><strong>${dates.length > 1 || x.groupes.length ? nomsGroupes(x) : dateCourte(x.debut)}</strong>${dates.length > 1 || x.groupes.length ? html` · ${dateCourte(x.debut)}` : ''}<br><span class="aide">${plageHoraire(x.debut, x.fin)}${x.annulee ? ' · annulée' : ''}</span></a>`
         )}</div></td>
-        <td><a href="#/admin/seances/${s.id}"><strong>${s.titre}</strong></a><br><span class="aide">${categorieDe(s) === 'conference' ? s.lieu : CATEGORIES[categorieDe(s)] + ' · ' + (s.matiere || '')}</span>
+        <td><a href="#/admin/seances/${s.id}"><strong>${s.titre}</strong></a><br><span class="aide">${sousTitre}</span>
           ${dates.every((x) => x.annulee) ? html`<div class="etiquettes"><span class="etiquette annulee">Annulée</span></div>` : ''}</td>
         <td>${s._qcm
           ? html`<a class="lien-petit" href="#/admin/epreuves/${s.id}/qcm">${s._qcm} questions</a>`
           : html`<a class="lien-petit" href="#/admin/epreuves/${s.id}/qcm">Importer</a>`}</td>
         <td>${docs ? `${docs} support${docs > 1 ? 's' : ''}` : '–'}</td>
+        <td>${auteur(s) || html`<span class="aide">Inconnu</span>`}</td>
         <td><a class="lien-petit" href="#/admin/seances/copie/${s.id}">+ Groupe</a>${s._qcm ? html`<br><a class="lien-petit" href="#/admin/epreuves/${s.id}/resultats">Résultats</a>` : ''}</td>
       </tr>`;
     })}</tbody></table></div>`;
@@ -67,8 +75,27 @@ export async function vueAdminEpreuves(app) {
       <p class="aide">Pour faire passer une épreuve à un autre groupe, cliquez sur « + Groupe » : même épreuve, à une autre date, avec le même QCM et un classement commun (les notes des groupes déjà passés restent). Sans groupe coché, l'épreuve concerne toute la promo.</p>
       <a class="btn plein" href="#/admin/epreuves/nouvelle">+ Nouvelle épreuve</a>
       ${parPromo.length
-        ? parPromo.map(({ p, liste }) => html`<section class="pile-petite"><h2 class="titre-section">${libellePromo(p)}</h2>${tableau(liste)}</section>`)
+        ? html`<label class="champ"><span class="sr">Rechercher une épreuve</span>
+            <input type="search" data-recherche placeholder="Rechercher (titre, matière, lieu, groupe, créée par)" autocomplete="off"></label>
+          ${parPromo.map(({ p, liste }) => html`<section class="pile-petite" data-section><h2 class="titre-section">${libellePromo(p)}</h2>${tableau(liste)}</section>`)}
+          <div data-aucune hidden>${vide('Aucune épreuve ne correspond à cette recherche.')}</div>`
         : vide('Aucune épreuve programmée.')}
     </div>`,
+    // Recherche en direct : chaque mot tapé doit se trouver dans la ligne
+    // (sans tenir compte des accents ni des majuscules).
+    monter(el) {
+      const recherche = el.querySelector('[data-recherche]');
+      recherche?.addEventListener('input', () => {
+        const mots = sansAccents(recherche.value).split(/\s+/).filter(Boolean);
+        let total = 0;
+        for (const section of el.querySelectorAll('[data-section]')) {
+          let n = 0;
+          for (const l of section.querySelectorAll('tr[data-cherche]')) n += (l.hidden = !mots.every((m) => l.dataset.cherche.includes(m))) ? 0 : 1;
+          section.hidden = !n;
+          total += n;
+        }
+        el.querySelector('[data-aucune]').hidden = total > 0;
+      });
+    },
   };
 }

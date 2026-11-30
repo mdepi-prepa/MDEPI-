@@ -9,7 +9,7 @@ import { QCM_DEMO } from './demo-qcm.js';
 import { calculerSuivi } from '../lib/suivi.js';
 import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
 
-const CLE = 'mdepi-demo-v8';
+const CLE = 'mdepi-demo-v9';
 const DEJA_COMMENCE = 'Des étudiants ont déjà commencé cette épreuve : on ne peut plus ajouter ni retirer de question (les corrections restent modifiables).';
 export const CODE_DEMO = '123456';
 
@@ -140,6 +140,9 @@ function donneesInitiales() {
   // Partiel blanc : le groupe A l'a passé, le groupe B le passe dans deux jours.
   const [partielA, partielB] = seances.filter((x) => x.titre.startsWith('Partiel blanc'));
   partielB.serie = partielA.id;
+  // Auteurs des épreuves (les plus anciennes n'en ont pas : « Inconnu »).
+  for (const x of [ccb3A, ccb3B, partielA, partielB, par('Épreuve en ligne')]) x.cree_par_nom = 'Julien MDEPi';
+  for (const x of [par("QCM d'entraînement"), par('QCM coaching')]) x.cree_par_nom = 'Paul Durand';
   const documents = [
     { id: uid(), seance_id: par('Endocrino').id, type: 'support', titre: 'Diabète de type 2 – support', chemin: 'demo/support.pdf' },
     { id: uid(), seance_id: par('Endocrino').id, type: 'correction', titre: 'Diabète de type 2 – diapos de correction', chemin: 'demo/correction.pdf' },
@@ -863,11 +866,14 @@ export function creerBackendDemo() {
       exiger(estEquipe);
       if (seance.id) {
         const s = db.seances.find((x) => x.id === seance.id);
-        Object.assign(s, seance);
+        const { cree_par_nom, ...champs } = seance;
+        Object.assign(s, champs);
         sauver();
         return s;
       }
-      const s = { ...seance, id: uid() };
+      // Comme la base : l'auteur est le compte connecté, fixé à la création.
+      const p = profil();
+      const s = { ...seance, id: uid(), cree_par_nom: `${p.prenom || ''} ${p.nom || ''}`.trim() || p.email };
       db.seances.push(s);
       sauver();
       return s;

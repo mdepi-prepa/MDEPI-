@@ -329,6 +329,32 @@ alter table public.seances add constraint seances_categorie_check check (categor
 alter table public.seances drop constraint if exists seances_publication_check;
 alter table public.seances add constraint seances_publication_check check (publication in ('jamais', 'cloture', 'date'));
 
+-- Qui a créé la séance / l'épreuve (affiché dans Back-office › Épreuves).
+-- Rempli par la base à la création avec le compte connecté ; jamais
+-- modifié ensuite. Les séances plus anciennes restent vides (« Inconnu »).
+alter table public.seances add column if not exists cree_par uuid references public.profils(id) on delete set null;
+alter table public.seances add column if not exists cree_par_nom text;
+
+create or replace function public.seance_auteur()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.cree_par := auth.uid();
+    new.cree_par_nom := (
+      select coalesce(nullif(trim(concat_ws(' ', p.prenom, p.nom)), ''), p.email)
+      from public.profils p where p.id = auth.uid()
+    );
+  else
+    new.cree_par := old.cree_par;
+    new.cree_par_nom := old.cree_par_nom;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists seance_auteur on public.seances;
+create trigger seance_auteur before insert or update on public.seances
+  for each row execute function public.seance_auteur();
+
 create or replace function public.serie_de(s public.seances)
 returns uuid language sql immutable as $$ select coalesce(s.serie, s.id) $$;
 
