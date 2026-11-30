@@ -32,4 +32,25 @@ describe('calculerSuivi (mode démo, même règle que suivi_etudiants)', () => {
       ['Dupont', 0, 0, 0, null, null, null],
     ]);
   });
+
+  it("année en cours seulement, et pas d'absence avant l'ajout à la liste des inscrits", () => {
+    const etudiants = [
+      { email: 'a', prenom: 'Alice', nom: 'Arnaud', promo: 'D1', groupe_id: 'g1', inscrit_le: '2026-09-01T08:00:00Z' },
+      { email: 'n', prenom: 'Noé', nom: 'Nouveau', promo: 'D1', groupe_id: 'g1', inscrit_le: '2026-11-20T08:00:00Z' },
+    ];
+    const epreuves = [
+      { id: 'x-old', serie: 'OLD', promos: ['D1'], groupes: [], debut: '2026-06-10T08:00:00Z' }, // année d'avant
+      { id: 'x-oct', serie: 'OCT', promos: ['D1'], groupes: [], debut: '2026-10-10T08:00:00Z' },
+      { id: 'x-dec', serie: 'DEC', promos: ['D1'], groupes: [], debut: '2026-12-01T08:00:00Z' },
+    ];
+    const copies = [
+      { serie: 'OLD', seance_id: 'x-old', email: 'a', note20: 5 },
+      { serie: 'OCT', seance_id: 'x-oct', email: 'a', note20: 12 },
+    ];
+    const r = calculerSuivi({ etudiants, epreuves, copies, depuis: '2026-08-15T00:00:00Z' });
+    expect(r.map((x) => [x.nom, x.epreuves, x.composees, x.absences, x.note_moyenne])).toEqual([
+      ['Arnaud', 2, 1, 1, 12],
+      ['Nouveau', 1, 0, 1, null],
+    ]);
+  });
 });

@@ -69,7 +69,9 @@ export function creerBackendSupabase(url, cleAnon) {
       const { error } = await sb.auth.updateUser({ password: motDePasse });
       if (error) {
         if (/should be different/i.test(error.message)) return;
-        throw new Error(`Vous êtes connecté, mais le mot de passe n'a pas été enregistré (${traduireErreur(error)}). Choisissez-le dans Mon compte.`);
+        const err = new Error(`Vous êtes connecté, mais le mot de passe n'a pas été enregistré (${traduireErreur(error)}). Choisissez-le dans Mon compte.`);
+        err.connecte = true; // l'écran de connexion va disparaître : voir connexion.js
+        throw err;
       }
     },
     async connexionMotDePasse(email, motDePasse) {

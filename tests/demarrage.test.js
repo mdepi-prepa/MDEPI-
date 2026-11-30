@@ -81,4 +81,37 @@ describe('démarrage de l’app', () => {
     await attendre();
     expect(app().querySelector('.onglets-connexion')).not.toBeNull();
   });
+
+  it('code accepté mais mot de passe refusé : connecté, emmené dans Mon compte avec le message', async () => {
+    let connecte = false;
+    // Profil lu après la connexion : plus lent que le refus du mot de passe
+    // (le message d'erreur arrive alors que l'écran de connexion est encore là).
+    const api = faux(async () => (connecte ? (await attendre(20), { profil }) : null));
+    api.envoyerCode = async () => {};
+    api.groupes = async () => [];
+    api.connexionParCode = async () => {
+      // Comme Supabase : la connexion est signalée pendant la vérification du
+      // code, avant l'enregistrement du mot de passe (qui échoue ici).
+      connecte = true;
+      api.changement('SIGNED_IN');
+      const err = new Error("Vous êtes connecté, mais le mot de passe n'a pas été enregistré (refusé). Choisissez-le dans Mon compte.");
+      err.connecte = true;
+      throw err;
+    };
+    await demarrer(api);
+    app().querySelector('[data-onglet="premiere"]').click();
+    const fEmail = app().querySelector('[data-parcours="premiere"] [data-etape="email"]');
+    fEmail.querySelector('[name=email]').value = 'camille@ex.fr';
+    fEmail.requestSubmit();
+    await attendre();
+    const fCode = app().querySelector('[data-parcours="premiere"] [data-etape="code"]');
+    fCode.querySelector('[name=code]').value = '123456';
+    fCode.querySelector('[name=mdp]').value = 'motdepasse1';
+    fCode.querySelector('[name=mdp2]').value = 'motdepasse1';
+    fCode.requestSubmit();
+    await attendre(60);
+    expect(location.hash).toBe('#/profil');
+    expect(app().textContent).toMatch(/Mon compte|Mot de passe/);
+    expect(document.querySelector('.toast.erreur')?.textContent).toMatch(/pas été enregistré/);
+  });
 });

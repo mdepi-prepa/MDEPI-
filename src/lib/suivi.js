@@ -4,12 +4,21 @@
 // dans sa promo et sa note moyenne. Mêmes règles que suivi_etudiants
 // (supabase/schema.sql) ; sert au mode démo et aux tests.
 //
+// Seule compte l'année en cours (épreuves commencées depuis le dernier passage
+// d'année), et un étudiant n'est jamais absent d'une épreuve commencée avant
+// son ajout à la liste des inscrits.
+//
 // Entrées :
-//   etudiants : [{ email, prenom, nom, promo, groupe_id, groupe }]
+//   etudiants : [{ email, prenom, nom, promo, groupe_id, groupe, inscrit_le? }]
 //   epreuves  : séances notées terminées, non annulées, de catégorie
-//               « conference » et dont la série a un QCM : [{ serie, promos, groupes }]
-//   copies    : copies de ces séances : [{ serie, email, note20 }]
-export function calculerSuivi({ etudiants, epreuves, copies }) {
+//               « conference » et dont la série a un QCM : [{ id?, serie, promos, groupes, debut? }]
+//   copies    : copies de ces séances : [{ serie, email, note20, seance_id? }]
+//   depuis    : date du dernier passage d'année (facultatif)
+export function calculerSuivi({ etudiants, epreuves: toutes, copies: toutesCopies, depuis = null }) {
+  const t = (d) => (d ? new Date(d).getTime() : -Infinity);
+  const epreuves = toutes.filter((x) => t(x.debut) >= t(depuis));
+  const gardees = new Set(epreuves.map((x) => x.id));
+  const copies = toutesCopies.filter((c) => !c.seance_id || gardees.has(c.seance_id));
   const parEmail = new Map(etudiants.map((e) => [e.email, e]));
   // Une note par étudiant et par série (la meilleure s'il y avait deux copies).
   const notes = new Map();
@@ -40,7 +49,7 @@ export function calculerSuivi({ etudiants, epreuves, copies }) {
       const composees = new Set(miennes.map((n) => n.serie));
       const concernees = new Set(composees);
       for (const x of epreuves) {
-        if (x.promos.includes(e.promo) && (!x.groupes.length || x.groupes.includes(e.groupe_id))) concernees.add(x.serie);
+        if (x.promos.includes(e.promo) && (!x.groupes.length || x.groupes.includes(e.groupe_id)) && t(x.debut) >= t(e.inscrit_le)) concernees.add(x.serie);
       }
       return {
         ...e,

@@ -71,13 +71,23 @@ const ROUTES = [
   ['admin/suivi', vueAdminSuivi, 'equipe'],
 ];
 
+// Adresse mal formée (« %E0 » tapé ou coupé) : gardée telle quelle plutôt que
+// de bloquer l'affichage.
+const decoder = (t) => {
+  try {
+    return decodeURIComponent(t);
+  } catch {
+    return t;
+  }
+};
+
 function trouverRoute(chemin) {
   for (const [motif, vue, acces] of ROUTES) {
     const a = motif.split('/');
     const b = chemin.split('/');
     if (a.length !== b.length) continue;
     const params = {};
-    if (a.every((p, i) => (p.startsWith(':') ? ((params[p.slice(1)] = decodeURIComponent(b[i])), true) : p === b[i]))) {
+    if (a.every((p, i) => (p.startsWith(':') ? ((params[p.slice(1)] = decoder(b[i])), true) : p === b[i]))) {
       return { vue, params, acces, motif };
     }
   }
@@ -158,6 +168,7 @@ const racine = document.getElementById('app');
 const app = {
   api: null,
   profil: null,
+  apresConnexion: null, // écran à ouvrir juste après la connexion (sinon l'accueil)
   naviguer(chemin) {
     if (location.hash === '#/' + chemin) afficher();
     else location.hash = '#/' + chemin;
@@ -165,6 +176,9 @@ const app = {
   // garderDefilement : on reste au même endroit de la page (case cochée en bas de liste…).
   rafraichir: (garderDefilement = false) => afficher(garderDefilement),
   message(texte, type = 'info', duree = 3200) {
+    // Un seul message d'information à la fois (sinon ils s'empilent au même
+    // endroit, illisibles) ; un message d'erreur reste jusqu'au bout.
+    document.querySelectorAll('.toast:not(.erreur)').forEach((x) => x.remove());
     const t = document.createElement('div');
     t.className = 'toast ' + type;
     t.setAttribute('role', 'status');
@@ -285,7 +299,11 @@ async function demarrer() {
     arreterFiles();
     reprendreEnAttente();
     racine.innerHTML = '';
-    if (app.profil && location.hash !== '#/accueil') location.hash = '#/accueil';
+    // Après une connexion : l'accueil, ou Mon compte si le mot de passe choisi
+    // n'a pas pu être enregistré (connexion.js).
+    const cible = `#/${(app.profil && app.apresConnexion) || 'accueil'}`;
+    app.apresConnexion = null;
+    if (app.profil && location.hash !== cible) location.hash = cible;
     else afficher();
   });
   reprendreEnAttente();
@@ -309,6 +327,11 @@ async function demarrer() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.body.classList.contains('menu-ouvert')) ouvrirMenu(false, true);
+  });
+  // Tablette tournée (ou fenêtre agrandie) menu ouvert : sur grand écran, le
+  // tiroir disparaît, mais la page resterait inerte (plus rien de cliquable).
+  window.matchMedia?.('(min-width: 900px)').addEventListener?.('change', (e) => {
+    if (e.matches && document.body.classList.contains('menu-ouvert')) ouvrirMenu(false);
   });
   // Liens internes à une page (sommaire d'une copie) : défilement sans changer d'écran.
   document.addEventListener('click', (e) => {

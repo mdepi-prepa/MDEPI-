@@ -121,14 +121,17 @@ export async function vueConnexion(app) {
       try {
         await fn();
       } catch (e) {
-        // L'écran a pu être remplacé (connexion réussie) : message global.
-        if (el.isConnected) montrerErreur(e.message);
-        else {
+        if (e.connecte) {
           // Code accepté mais mot de passe refusé : la personne est connectée.
-          // On l'emmène dans Mon compte pour le choisir, avec un message long.
+          // On l'emmène dans Mon compte pour le choisir, avec un message long
+          // (affiché par-dessus l'app : l'écran de connexion va disparaître).
           app.message(e.message, 'erreur', 12000);
-          location.hash = '#/profil';
-        }
+          // Accueil pas encore affiché : c'est l'app qui ira dans Mon compte
+          // à la place (main.js), sinon on y va tout de suite.
+          if (el.isConnected) app.apresConnexion = 'profil';
+          else location.hash = '#/profil';
+        } else if (el.isConnected) montrerErreur(e.message);
+        else app.message(e.message, 'erreur', 8000);
       } finally {
         btn.disabled = false;
       }

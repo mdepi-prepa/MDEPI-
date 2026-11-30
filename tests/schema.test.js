@@ -621,6 +621,9 @@ describe('comptes', () => {
       ['ines@ex.fr', 'D4', null],
       ['leo@ex.fr', 'D3', null],
     ]);
+    // Date notée : le suivi des étudiants repart de zéro pour la nouvelle année.
+    expect((await db.query('select count(*)::int as n from passages_annee')).rows[0].n).toBe(1);
+    expect(await en(ids.admin, 'select * from passages_annee')).toEqual([]); // aucun accès direct
   });
 });
 
@@ -653,6 +656,9 @@ describe('Suivi des étudiants (back-office)', () => {
        ('chloe@ex.fr','Chloé','Colin','etudiant','D1',$1), ('zoe@ex.fr','Zoé','Zola','etudiant','D1',$1)`,
       [g1, g2]
     );
+    // Inscrits depuis longtemps (bien avant les épreuves ci-dessous), année en cours.
+    await db.query(`update inscrits set created_at = now() - interval '30 days' where promo = 'D1'`);
+    await db.query('delete from passages_annee');
     const u = { alice: await inscrire('alice@ex.fr'), bob: await inscrire('bob@ex.fr'), chloe: await inscrire('chloe@ex.fr') };
     // Épreuve avec un QCM d'une question (bonne réponse A) ; copies notées 20 (A) ou 0 (B).
     const epreuve = async (titre, { fin = "now() - interval '1 hour'", groupes = '{}', serie = null, categorie = 'conference', annulee = false } = {}) => {
@@ -695,5 +701,23 @@ describe('Suivi des étudiants (back-office)', () => {
       ['Colin', true, 2, 1, 1, 3, 3, 0],
       ['Zola', false, 2, 0, 2, null, null, null],
     ]);
+
+    // Arrivée en cours d'année : pas absent des épreuves passées avant son ajout.
+    await db.query(`insert into inscrits (email, prenom, nom, role, promo, groupe_id) values ('yann@ex.fr','Yann','Yvon','etudiant','D1',$1)`, [g1]);
+    const [yann] = await en(ids.prof, `select epreuves, absences from suivi_etudiants() where email = 'yann@ex.fr'`);
+    expect(yann).toEqual({ epreuves: 0, absences: 0 });
+
+    // Après un passage d'année, les épreuves de l'année d'avant ne comptent plus.
+    await db.query(`insert into passages_annee (fait_le) values (now() - interval '150 minutes')`); // après le début de S et T, avant celui de U
+    const u2 = await epreuve('U après le passage', { fin: "now() - interval '10 minutes'" });
+    await copie(u2, u2.q, u.bob, 'B');
+    const apres = await en(ids.prof, `select nom, epreuves, composees, absences, rang_moyen from suivi_etudiants() where promo = 'D1' and nom <> 'Yvon'`);
+    expect(apres.map((x) => [x.nom, x.epreuves, x.composees, x.absences, x.rang_moyen === null ? null : Number(x.rang_moyen)])).toEqual([
+      ['Arnaud', 1, 0, 1, null],
+      ['Blanc', 1, 1, 0, 1],
+      ['Colin', 1, 0, 1, null],
+      ['Zola', 1, 0, 1, null],
+    ]);
+    await db.query('delete from passages_annee');
   });
 });

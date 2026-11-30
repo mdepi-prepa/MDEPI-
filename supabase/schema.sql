@@ -178,6 +178,14 @@ create trigger synchro_profil
 
 -- Passage à l'année suivante, en masse (admin seulement) :
 -- D4 est désactivé, D3 → D4, D2 → D3, D1 → D2. Les groupes sont vidés.
+-- La date de chaque passage est notée : le suivi des étudiants (classement,
+-- absences) repart de zéro à chaque nouvelle année.
+create table if not exists public.passages_annee (
+  fait_le timestamptz primary key default now()
+);
+-- Lue et écrite seulement par les fonctions ci-dessous (aucun accès direct).
+alter table public.passages_annee enable row level security;
+
 create or replace function public.passage_annee()
 returns integer
 language plpgsql security definer set search_path = public
@@ -193,6 +201,7 @@ begin
          groupe_id = null
    where role = 'etudiant' and actif and promo in ('D1','D2','D3');
   get diagnostics n = row_count;
+  insert into public.passages_annee default values on conflict do nothing;
   return n;
 end;
 $$;
@@ -835,6 +844,10 @@ $$;
 -- notée) non annulées, terminées (délai de grâce compris) et ayant un QCM.
 -- Les QCM d'entraînement et de coaching ne comptent pas. Une épreuve
 -- dupliquée pour plusieurs groupes compte une seule fois (même série).
+-- Seule compte l'année en cours (depuis le dernier passage d'année), et un
+-- étudiant n'est jamais absent d'une épreuve qui a commencé avant son ajout
+-- à la liste des inscrits (arrivée en cours d'année, ancienne épreuve
+-- rouverte pour l'entraînement).
 create or replace function public.suivi_etudiants()
 returns table (email text, prenom text, nom text, promo text, groupe text, compte boolean,
                epreuves integer, composees integer, absences integer,
@@ -845,14 +858,15 @@ begin
   if not public.est_equipe() then raise exception 'Réservé à l''équipe'; end if;
   return query
   with etu as (
-    select i.email, i.prenom, i.nom, i.promo, i.groupe_id, g.nom as groupe, p.id as uid
+    select i.email, i.prenom, i.nom, i.promo, i.groupe_id, g.nom as groupe, p.id as uid, i.created_at as inscrit_le
     from public.inscrits i
     left join public.profils p on lower(p.email) = i.email
     left join public.groupes g on g.id = i.groupe_id
     where i.role = 'etudiant' and i.actif and i.promo is not null),
   finies as (
-    select x.id, x.promos, x.groupes, public.serie_de(x) as serie from public.seances x
+    select x.id, x.debut, x.promos, x.groupes, public.serie_de(x) as serie from public.seances x
     where x.epreuve and x.categorie = 'conference' and not x.annulee and public.epreuve_finie(x)
+      and x.debut >= coalesce((select max(a.fait_le) from public.passages_annee a), '-infinity')
       and exists (select 1 from public.questions q where q.serie_id = public.serie_de(x))),
   notes as (
     select f.serie, e.email, e.promo, max(n.note20) as note20
@@ -869,6 +883,7 @@ begin
   concernees as (
     select e.email, f.serie from etu e join finies f
       on e.promo = any (f.promos) and (cardinality(f.groupes) = 0 or e.groupe_id = any (f.groupes))
+     and f.debut >= e.inscrit_le
     union
     select r.email, r.serie from notes r)
   select e.email, e.prenom, e.nom, e.promo, e.groupe, e.uid is not null,

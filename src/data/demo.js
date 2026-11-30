@@ -683,7 +683,7 @@ export function creerBackendDemo() {
       exiger(estEquipe);
       const etudiants = db.inscrits
         .filter((i) => i.role === 'etudiant' && i.actif && i.promo)
-        .map((i) => ({ email: i.email, prenom: i.prenom, nom: i.nom, promo: i.promo, groupe_id: i.groupe_id, groupe: db.groupes.find((g) => g.id === i.groupe_id)?.nom || null, compte: true }));
+        .map((i) => ({ email: i.email, prenom: i.prenom, nom: i.nom, promo: i.promo, groupe_id: i.groupe_id, groupe: db.groupes.find((g) => g.id === i.groupe_id)?.nom || null, compte: true, inscrit_le: i.created_at || null }));
       const finies = db.seances.filter(
         (x) => x.epreuve && (x.categorie || 'conference') === 'conference' && !x.annulee && finie(x) && db.questions.some((q) => q.serie_id === serieDe(x))
       );
@@ -693,9 +693,14 @@ export function creerBackendDemo() {
         .map((c) => {
           const serie = serieDe(finies.find((x) => x.id === c.seance_id));
           const questions = db.questions.filter((q) => q.serie_id === serie);
-          return { serie, email: c.user_id, note20: noterCopie(questions, db.corrections, c.reponses).note20 };
+          return { serie, seance_id: c.seance_id, email: c.user_id, note20: noterCopie(questions, db.corrections, c.reponses).note20 };
         });
-      return calculerSuivi({ etudiants, epreuves: finies.map((x) => ({ serie: serieDe(x), promos: x.promos, groupes: x.groupes })), copies });
+      return calculerSuivi({
+        etudiants,
+        epreuves: finies.map((x) => ({ id: x.id, serie: serieDe(x), promos: x.promos, groupes: x.groupes, debut: x.debut })),
+        copies,
+        depuis: (db.passages || []).at(-1) || null,
+      });
     },
     async copiesEpreuve(seanceId) {
       exiger(estEquipe);
@@ -745,7 +750,7 @@ export function creerBackendDemo() {
       for (const l of lignes) {
         const i = db.inscrits.find((x) => x.email === l.email);
         if (i) Object.assign(i, l);
-        else db.inscrits.push({ actif: true, groupe_id: null, ...l });
+        else db.inscrits.push({ actif: true, groupe_id: null, ...l, created_at: new Date().toISOString() });
       }
       sauver();
     },
@@ -778,6 +783,7 @@ export function creerBackendDemo() {
           n++;
         }
       }
+      (db.passages ??= []).push(new Date().toISOString());
       sauver();
       return n;
     },
