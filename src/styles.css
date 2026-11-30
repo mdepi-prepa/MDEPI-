@@ -333,6 +333,39 @@ button.segment { border: none; background: transparent; font: inherit; font-size
 .carte-epreuve .surtitre { color: var(--accent); }
 .titre-epreuve { font: 600 19px/1.25 var(--titres); }
 .carte-epreuve.est-annulee .titre-epreuve { text-decoration: line-through; color: var(--encre-2); }
+
+/* Épreuves : bandeau de la prochaine épreuve et résultats */
+.bandeau-epreuve { position: relative; overflow: hidden; display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 22px 24px; border-radius: 20px; color: #fff;
+  background: linear-gradient(135deg, var(--petrole) 0%, var(--petrole-fonce) 60%, #0b5f7a 100%); box-shadow: 0 8px 24px rgba(11, 127, 163, 0.25); transition: transform var(--transition), box-shadow var(--transition); }
+.bandeau-epreuve::after { content: ''; position: absolute; right: -40px; top: -40px; width: 180px; height: 180px; border-radius: 50%; background: rgba(95, 207, 200, 0.18); pointer-events: none; }
+@media (hover: hover) { .bandeau-epreuve:hover { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(11, 127, 163, 0.3); } }
+.bandeau-texte, .bandeau-action { position: relative; z-index: 1; }
+.bandeau-texte { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bandeau-sur { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--turquoise); }
+.bandeau-epreuve.en-cours .bandeau-sur::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--turquoise); margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(95, 207, 200, 0.3); }
+.bandeau-titre { font: 700 24px/1.15 var(--titres); }
+.bandeau-infos { font-size: 14px; opacity: 0.88; }
+.bandeau-action { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.decompte { display: flex; gap: 8px; }
+.decompte-bloc { background: rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 8px 12px; text-align: center; min-width: 64px; }
+.decompte-bloc b { display: block; font: 700 26px/1 var(--titres); }
+.decompte-bloc span { font-size: 11px; opacity: 0.85; }
+.bandeau-bouton { background: var(--turquoise); color: var(--turquoise-texte); font-weight: 700; padding: 12px 18px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bandeau-fin { font-size: 12px; opacity: 0.85; }
+.ligne-resultat .resultat { display: flex; align-items: center; gap: 8px; color: var(--encre-3); flex: none; }
+.resultat-note { font-size: 12px; color: var(--encre-3); white-space: nowrap; }
+.resultat-note strong { font: 700 18px var(--titres); color: var(--titre); margin-right: 1px; }
+.ligne-resultat .pastille-classement { font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.ligne-resultat .pastille-classement sup { font-size: 8px; }
+.ligne-info.est-annulee strong { text-decoration: line-through; color: var(--encre-2); }
+@media (max-width: 640px) {
+  .bandeau-epreuve { flex-direction: column; align-items: stretch; padding: 20px; }
+  .bandeau-titre { font-size: 22px; }
+  .bandeau-action { align-items: flex-start; }
+  .ligne-resultat { flex-wrap: wrap; row-gap: 6px; }
+  .ligne-info.ligne-resultat .pile-mini { flex: 1 1 100%; }
+  .ligne-resultat .resultat { margin-left: auto; }
+}
 a.ligne-info .lien-accent { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 0; }
 .tableau tr.passee td { color: var(--encre-2); }
 
