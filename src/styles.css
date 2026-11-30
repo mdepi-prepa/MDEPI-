@@ -55,11 +55,31 @@ code { background: var(--gris); padding: 1px 5px; border-radius: 5px; font-size:
   background: linear-gradient(180deg, #0b86ab 0%, #0a6d8c 100%); color: var(--nav-texte); border-radius: 24px;
   display: flex; flex-direction: column; gap: 4px; padding: 18px 12px 14px; overflow-y: auto; overscroll-behavior: contain;
 }
-.nav-marque { display: flex; align-items: center; gap: 12px; padding: 0 6px 14px; min-height: 52px; }
-.nav-pastille { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; overflow: hidden; }
-.nav-pastille .logo-symbole { width: 38px; }
-.nav-nom { font: 700 20px var(--titres); color: #fff; letter-spacing: -0.01em; flex: 1; white-space: nowrap; }
-.nav-fermer { display: none; margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, 0.08); color: #fff; place-items: center; cursor: pointer; }
+.nav-marque { display: flex; align-items: flex-start; gap: 8px; padding: 0 0 14px; margin-bottom: 6px; }
+.nav-marque a { text-decoration: none; color: inherit; }
+.nav-marque a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.nav-logo-mini { display: none; }
+.nav-logo-mini .logo-pouls { width: 34px; }
+/* Variante A : le logo d'origine, en couleurs, posé sur une carte blanche. */
+.marque-b .nav-carte, .marque-a .nav-signature { display: none; }
+.nav-carte {
+  flex: 1; min-width: 0; display: grid; place-items: center; padding: 14px 12px 12px; border-radius: 18px;
+  background: #fff; box-shadow: 0 8px 22px rgba(4, 52, 68, 0.28), inset 0 -3px 0 var(--turquoise);
+  transition: transform var(--transition);
+}
+.nav-carte:hover { transform: translateY(-1px); }
+.nav-carte .logo-mdepi { width: 138px; }
+/* Variante B : le tracé du logo en blanc, le nom et la signature directement sur le bleu. */
+.marque-b .nav-marque { border-bottom: 1px solid var(--nav-trait); padding-bottom: 16px; margin-bottom: 8px; }
+.nav-signature { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 2px 6px 0; }
+.nav-trace .logo-symbole { width: 150px; }
+.marque-b .nav-marque svg path[fill="#183962"] { fill: #fff; }
+.marque-b .nav-marque svg path[fill="#4aa9e9"] { fill: var(--turquoise); }
+.marque-b .nav-marque svg path[fill="#b8b8b8"] { fill: rgba(255, 255, 255, 0.55); }
+.marque-b .nav-marque svg path[fill="#ffffff"] { fill: #0b84a9; }
+.nav-nom { margin-top: 10px; font: 700 28px/1 var(--titres); color: #fff; letter-spacing: -0.01em; white-space: nowrap; }
+.nav-sous { margin-top: 6px; font: 600 10.5px/1.2 var(--texte); letter-spacing: 0.14em; text-transform: uppercase; color: #a8ebe7; white-space: nowrap; }
+.nav-fermer { display: none; flex: none; margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, 0.08); color: #fff; place-items: center; cursor: pointer; }
 .nav-groupes { display: flex; flex-direction: column; }
 .nav-groupe { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; }
 .nav-groupe + .nav-groupe { border-top: 1px solid var(--nav-trait); }
@@ -113,8 +133,12 @@ code { background: var(--gris); padding: 1px 5px; border-radius: 5px; font-size:
   .nav { position: sticky; top: 12px; height: calc(100vh - 24px); }
   .nav-replier { display: flex; }
   .coquille.replie .nav { padding-left: 10px; padding-right: 10px; align-items: stretch; }
-  .coquille.replie .nav-nom, .coquille.replie .nav-libelle { display: none; }
-  .coquille.replie .nav-marque { justify-content: center; padding-left: 0; padding-right: 0; }
+  .coquille.replie .nav-libelle, .coquille.replie .nav-logo-grand, .coquille.replie .nav-trace,
+  .coquille.replie .nav-nom, .coquille.replie .nav-sous { display: none; }
+  .coquille.replie .nav-logo-mini { display: block; }
+  .coquille.replie .nav-marque { justify-content: center; }
+  .coquille.replie .nav-carte { padding: 14px 8px; border-radius: 16px; }
+  .coquille.replie .nav-signature { align-items: center; padding: 14px 0; border-radius: 16px; background: rgba(255, 255, 255, 0.1); }
   .coquille.replie .nav-lien { justify-content: center; padding: 0; }
   #contenu { padding: 32px 40px 56px; }
   #contenu > .page { max-width: 720px; margin: 0 auto; }
