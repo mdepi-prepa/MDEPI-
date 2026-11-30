@@ -67,18 +67,28 @@ export async function vueEpreuves(app) {
     ${s.annulee ? html`<span class="etiquette annulee">Annulée</span>` : html`<span class="etiquette accent">${compteARebours(s.debut, s.fin, maintenant)}</span>`}
   </a>`;
 
-  const lignePassee = (s, r) => html`<a class="ligne-info ligne-resultat teinte-promo${s.annulee ? ' est-annulee' : ''}" style="${stylePromo(s.promos)}" href="#/seance/${s.id}">
-    <span class="pile-mini"><strong>${s.titre}</strong><span class="aide">${s.matiere ? s.matiere + ' · ' : ''}${dateCourte(s.debut)}${equipe ? ` · ${cible(s)}` : ''}</span></span>
-    <span class="resultat">
-      ${s.annulee
-        ? html`<span class="etiquette annulee">Annulée</span>`
-        : r
-          ? html`<span class="resultat-note"><strong>${formatNote(r.note20)}</strong>/20</span>
-              <span class="pastille-classement classement-${niveauRang(r.rang, r.effectif)}">${r.rang}<sup>${r.rang === 1 ? 'er' : 'e'}</sup> / ${r.effectif}</span>`
-          : html`<span class="lien-accent">${equipe ? 'Résultats' : 'Note et classement'}</span>`}
-      ${icones.chevron(14)}
-    </span>
+  // Équipe : liste simple. Étudiant : tableau Ma note / Moyenne / Rang.
+  const lignePassee = (s) => html`<a class="ligne-info teinte-promo${s.annulee ? ' est-annulee' : ''}" style="${stylePromo(s.promos)}" href="#/seance/${s.id}">
+    <span class="pile-mini"><strong>${s.titre}</strong><span class="aide">${dateCourte(s.debut)}${s.matiere ? ' · ' + s.matiere : ''} · ${cible(s)}</span></span>
+    <span class="lien-accent">Résultats ${icones.chevron(14)}</span>
   </a>`;
+
+  const ligneResultat = (s, r) => html`<a class="tableau-resultats-ligne teinte-promo${s.annulee ? ' est-annulee' : ''}" style="${stylePromo(s.promos)}" href="#/seance/${s.id}">
+    <span class="pile-mini"><strong>${s.titre}</strong><span class="aide">${dateCourte(s.debut)}${s.matiere ? ' · ' + s.matiere : ''}</span></span>
+    ${s.annulee
+      ? html`<span class="resultat-attente"><span class="etiquette annulee">Annulée</span></span>`
+      : r
+        ? html`<span class="resultat-note" data-libelle="Ma note"><strong>${formatNote(r.note20)}</strong>/20</span>
+            <span class="resultat-moyenne" data-libelle="Moyenne">${r.moyenne != null ? formatNote(r.moyenne) : '–'}</span>
+            <span class="resultat-rang"><span class="pastille-classement classement-${niveauRang(r.rang, r.effectif)}">${r.rang}<sup>${Number(r.rang) === 1 ? 'er' : 'e'}</sup> / ${r.effectif}</span></span>`
+        : html`<span class="resultat-attente aide">Note à venir</span>`}
+    <span class="resultat-chevron">${icones.chevron(14)}</span>
+  </a>`;
+
+  const tableauResultats = () => html`<div class="carte tableau-resultats">
+    <div class="tableau-resultats-entete" aria-hidden="true"><span>Épreuve</span><span>Ma note</span><span>Moyenne</span><span>Rang</span><span></span></div>
+    ${passees.map((s, i) => ligneResultat(s, resultats[i]))}
+  </div>`;
 
   return {
     titre: 'Épreuves',
@@ -95,7 +105,7 @@ export async function vueEpreuves(app) {
         : ''}
       <section class="pile-petite">
         <h2 class="titre-section">${equipe ? 'Passées' : 'Mes résultats'}</h2>
-        ${passees.length ? html`<div class="carte liste">${passees.map((s, i) => lignePassee(s, resultats[i]))}</div>` : html`<div class="carte">${vide('Aucune épreuve passée.')}</div>`}
+        ${!passees.length ? html`<div class="carte">${vide('Aucune épreuve passée.')}</div>` : equipe ? html`<div class="carte liste">${passees.map(lignePassee)}</div>` : tableauResultats()}
       </section>
     </div>`,
     // Compte à rebours mis à jour chaque minute, arrêté quand on quitte l'écran.
