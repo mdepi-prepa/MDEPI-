@@ -31,6 +31,8 @@ export function creerBackendSupabase(url, cleAnon) {
       if (page.length < PAGE) return lignes;
     }
   };
+  // Table ou fonction absente : base pas encore mise à jour (schema.sql à relancer).
+  const absente = (err, nom) => new RegExp(nom).test(err?.message || '') && /exist|schema cache|could not find/i.test(err?.message || '');
   // Comme toutLire, mais rend { data, error } au lieu de lever l'erreur.
   const toutLireBrut = async (requete) => {
     try {
@@ -459,6 +461,37 @@ export function creerBackendSupabase(url, cleAnon) {
       if (!fiche.chemin) return; // fiche LiSA : pas de fichier
       const { error } = await sb.storage.from('documents').remove([fiche.chemin]);
       if (error) console.warn('Fichier non supprimé du stockage :', error.message);
+    },
+    // ---------- Stages ----------
+    // Base pas encore mise à jour (tables absentes) : listes vides plutôt qu'une erreur.
+    async listeStages(promo) {
+      const r = await sb.from('stages_listes').select('promo,titre,periode,version,postes').eq('promo', promo).maybeSingle();
+      if (r.error && absente(r.error, 'stages_listes')) return null;
+      return verifier(r);
+    },
+    async servicesStages() {
+      const r = await toutLireBrut(() => sb.from('stages_services').select('cle,chef,specialite,hopital,hors_liste').order('cle'));
+      if (r.error && absente(r.error, 'stages_services')) return {};
+      return Object.fromEntries(verifier(r).map(({ hors_liste, ...x }) => [x.cle, { ...x, horsListe: hors_liste }]));
+    },
+    async avisStages() {
+      const r = await toutLireBrut(() => sb.rpc('avis_stages'));
+      if (r.error && absente(r.error, 'avis_stages')) return [];
+      return verifier(r).map((a) => ({ ...a, note: a.note == null ? null : Number(a.note) }));
+    },
+    // Un avis par étudiant et par service : on remplace le sien s'il existe.
+    // L'auteur, la promo et la date sont fixés par la base.
+    async enregistrerAvisStage({ cle, note, periode, champs }) {
+      const user_id = await moi();
+      if (!user_id) throw new Error('Connectez-vous.');
+      const existant = verifier(await sb.from('stages_avis').select('id').eq('user_id', user_id).eq('cle', cle).maybeSingle());
+      if (existant) verifier(await sb.from('stages_avis').update({ note, periode, champs }).eq('id', existant.id));
+      else verifier(await sb.from('stages_avis').insert({ cle, note, periode, champs }));
+    },
+    async supprimerAvisStage(cle) {
+      const user_id = await moi();
+      if (!user_id) throw new Error('Connectez-vous.');
+      verifier(await sb.from('stages_avis').delete().eq('user_id', user_id).eq('cle', cle));
     },
     // ---------- EDN Tracker ----------
     // Base pas encore mise à jour (tables absentes) : listes vides plutôt qu'une erreur.

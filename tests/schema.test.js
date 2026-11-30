@@ -209,6 +209,48 @@ describe('EDN Tracker (items et révisions)', () => {
   });
 });
 
+describe('Stages (listes de postes et évaluations)', () => {
+  it('le script des données des guides passe, et se relance sans doublon', async () => {
+    const donnees = readFileSync(new URL('../supabase/stages-donnees.sql', import.meta.url), 'utf8');
+    // Lancé dans l'éditeur SQL de Supabase : aucun compte connecté.
+    await db.exec(`select set_config('test.uid', '', false);`);
+    await db.exec(donnees);
+    await db.exec(donnees);
+    const r = (await db.query('select (select count(*) from stages_listes)::int l, (select count(*) from stages_avis where user_id is null)::int a')).rows[0];
+    expect(r.l).toBe(3);
+    expect(r.a).toBeGreaterThan(150);
+  });
+  it('un étudiant lit les listes et les avis, sans jamais voir les auteurs', async () => {
+    expect((await en(ids.camille, `select promo from stages_listes order by promo`)).map((x) => x.promo)).toEqual(['D2', 'D3', 'D4']);
+    expect(await en(null, `select * from avis_stages()`)).toEqual([]);
+    await en(ids.camille, `insert into stages_avis (cle, note, periode, champs, promo, source, date, user_id) values ('attarian-timone', 9, '2026-11', '{"avis":"Top"}', 'D4', 'Guide', '2020', $1)`, [ids.leo]).catch((e) => e);
+    // La base fixe l'auteur, la promo, la source et la date, quoi qu'envoie le téléphone.
+    const [mien] = await en(ids.camille, `select user_id, promo, source, date from stages_avis where cle = 'attarian-timone'`);
+    expect(mien).toMatchObject({ user_id: ids.camille, promo: 'D2', source: 'app' });
+    expect(mien.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const vus = await en(ids.ines, `select * from avis_stages() where cle = 'attarian-timone'`);
+    expect(vus.length).toBeGreaterThan(1);
+    expect(vus.every((a) => !('user_id' in a))).toBe(true);
+    expect(vus.filter((a) => a.moi)).toEqual([]);
+    expect((await en(ids.camille, `select * from avis_stages() where moi`)).length).toBe(1);
+    // Les autres étudiants ne lisent pas la table directement.
+    expect(await en(ids.ines, `select * from stages_avis`)).toEqual([]);
+  });
+  it('un seul avis par service, modifiable par son auteur seulement ; avis des guides intouchables', async () => {
+    await expect(en(ids.camille, `insert into stages_avis (cle, note, periode) values ('attarian-timone', 5, '2026-11')`)).rejects.toThrow(/unique|duplicate/);
+    await expect(en(ids.camille, `insert into stages_avis (cle, note, periode) values ('attarian-timone', 11, '2026-11')`)).rejects.toThrow();
+    await expect(en(ids.leo, `insert into stages_avis (cle, periode) values ('suissa-timone', '2026-11')`)).rejects.toThrow(/Note manquante/);
+    expect(await en(ids.leo, `update stages_avis set note = 1 where cle = 'attarian-timone' returning id`)).toEqual([]);
+    expect(await en(ids.leo, `delete from stages_avis where user_id is null returning id`)).toEqual([]);
+    expect((await en(ids.camille, `update stages_avis set note = 7 where cle = 'attarian-timone' returning note`))[0].note).toBe('7.0');
+    expect((await en(ids.camille, `delete from stages_avis where cle = 'attarian-timone' returning id`)).length).toBe(1);
+  });
+  it("seule l'équipe modifie les listes de postes", async () => {
+    expect(await en(ids.camille, `update stages_listes set titre = 'x' returning promo`)).toEqual([]);
+    expect((await en(ids.prof, `update stages_listes set titre = titre where promo = 'D2' returning promo`)).length).toBe(1);
+  });
+});
+
 describe('fiches (onglet Cartes)', () => {
   it('chaque promo ne voit que ses fiches et leurs fichiers', async () => {
     expect((await en(ids.camille, 'select titre from fiches order by titre')).map((r) => r.titre)).toEqual(['Fiche D2', 'Fiche tous']);

@@ -1217,3 +1217,109 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.couverture_items(text) from public, anon;
 grant execute on function public.couverture_items(text) to authenticated;
+
+-- =====================================================================
+-- Stages (30/11/2026) : listes de postes de la fac, services et avis.
+-- Les données des guides des stages D2/D3 et des listes de la fac sont
+-- chargées par supabase/stages-donnees.sql (à lancer après ce script).
+-- =====================================================================
+create table if not exists public.stages_services (
+  cle text primary key,                          -- « attarian-timone »
+  chef text not null,
+  specialite text not null default '',
+  hopital text not null default '',
+  hors_liste boolean not null default false      -- évalué dans un guide, sans poste à la fac
+);
+alter table public.stages_services enable row level security;
+drop policy if exists stages_services_lecture on public.stages_services;
+create policy stages_services_lecture on public.stages_services for select to authenticated using (public.est_actif());
+drop policy if exists stages_services_equipe on public.stages_services;
+create policy stages_services_equipe on public.stages_services for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+-- Une liste par promo (D2 = DFASM1, D3 = DFASM2, D4 = DFASM3). postes :
+-- [{cle, groupe, chef, specialite, hopital, p1, p2}] dans l'ordre de la fac.
+create table if not exists public.stages_listes (
+  promo text primary key check (promo in ('D2','D3','D4')),
+  titre text not null default '',
+  periode text not null default '',
+  version text not null default '',
+  postes jsonb not null default '[]'::jsonb check (jsonb_typeof(postes) = 'array'),
+  maj timestamptz not null default now()
+);
+alter table public.stages_listes enable row level security;
+drop policy if exists stages_listes_lecture on public.stages_listes;
+create policy stages_listes_lecture on public.stages_listes for select to authenticated using (public.est_actif());
+drop policy if exists stages_listes_equipe on public.stages_listes;
+create policy stages_listes_equipe on public.stages_listes for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+-- Avis : ceux des guides (user_id vide) et ceux faits dans l'app (un par
+-- étudiant et par service, modifiable). Les autres étudiants ne lisent les
+-- avis que par avis_stages(), qui ne donne jamais l'auteur.
+create table if not exists public.stages_avis (
+  id uuid primary key default gen_random_uuid(),
+  cle text not null references public.stages_services(cle) on update cascade on delete cascade,
+  user_id uuid default auth.uid() references auth.users(id) on delete cascade,
+  source text not null default 'app',            -- « app » ou « Guide des stages D2 »…
+  promo text not null default '',
+  unite text not null default '',                -- unité, cabinet de MG, ancien chef…
+  note numeric(3,1) check (note is null or (note >= 0 and note <= 10)),
+  date text,                                     -- « 2026-11-12 » (app), « 2025-06 » ou « 2025 » (guides)
+  periode text check (periode is null or periode ~ '^\d{4}-\d{2}$'), -- mois de fin du stage
+  champs jsonb not null default '{}'::jsonb check (jsonb_typeof(champs) = 'object' and length(champs::text) <= 30000),
+  cree_le timestamptz not null default now()
+);
+create unique index if not exists stages_avis_un_par_etudiant on public.stages_avis (user_id, cle) where user_id is not null;
+create index if not exists stages_avis_cle_idx on public.stages_avis (cle);
+alter table public.stages_avis enable row level security;
+
+-- Avis fait dans l'app : la base fixe elle-même l'auteur, la promo, la
+-- source et la date (rien de tout cela ne vient du téléphone).
+create or replace function public.stages_avis_auteur()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  -- Script SQL de l'administrateur (aucun compte connecté) : rien n'est forcé.
+  if auth.uid() is null then return new; end if;
+  if tg_op = 'UPDATE' then
+    -- L'auteur, sa promo et la source ne changent jamais ; avis d'un guide
+    -- (modifiable par l'équipe seulement) : laissé tel quel.
+    new.user_id := old.user_id; new.promo := old.promo; new.source := old.source; new.unite := old.unite; new.cree_le := old.cree_le;
+    if old.user_id is null then return new; end if;
+  elsif new.user_id is not null or not public.est_equipe() then
+    new.user_id := auth.uid();
+    new.source := 'app';
+    new.promo := coalesce((public.mon_profil()).promo, '');
+    new.unite := '';
+    new.cree_le := now();
+  else
+    return new; -- l'équipe ajoute un avis « de guide » (sans auteur)
+  end if;
+  -- Date de l'évaluation (sa dernière modification) : celle du serveur.
+  new.date := to_char(now() at time zone 'Europe/Paris', 'YYYY-MM-DD');
+  if new.note is null then raise exception 'Note manquante'; end if;
+  return new;
+end $$;
+drop trigger if exists stages_avis_auteur on public.stages_avis;
+create trigger stages_avis_auteur before insert or update on public.stages_avis
+  for each row execute function public.stages_avis_auteur();
+
+drop policy if exists stages_avis_perso on public.stages_avis;
+create policy stages_avis_perso on public.stages_avis for all to authenticated
+  using (user_id = auth.uid() and public.est_actif())
+  with check (user_id = auth.uid() and public.est_actif());
+drop policy if exists stages_avis_equipe on public.stages_avis;
+create policy stages_avis_equipe on public.stages_avis for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+-- Tous les avis, sans l'auteur : « moi » dit seulement si c'est le sien.
+create or replace function public.avis_stages()
+returns table (id uuid, cle text, source text, promo text, unite text, note numeric, date text, periode text, champs jsonb, cree_le timestamptz, moi boolean)
+language sql stable security definer set search_path = public as $$
+  select a.id, a.cle, a.source, a.promo, a.unite, a.note, a.date, a.periode, a.champs, a.cree_le, a.user_id is not distinct from auth.uid() and a.user_id is not null
+  from public.stages_avis a
+  where public.est_actif()
+  order by a.cle, a.date desc nulls last
+$$;
+revoke execute on function public.avis_stages() from public, anon;
+grant execute on function public.avis_stages() to authenticated;
