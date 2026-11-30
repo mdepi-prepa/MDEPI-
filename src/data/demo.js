@@ -3,7 +3,8 @@
 // (préview, développement). Code de connexion : 123456.
 import { peutVoirSeance, peutVoirAnnonce, peutVoirFiche, estAdmin, estEquipe } from '../lib/acces.js';
 import { serieDe, noterCopie, imagesUtilisees, renommerImages, qrocACorriger } from '../lib/qcm.js';
-import { corrigerQroc } from '../lib/qroc.js';
+import { corrigerQroc, cle } from '../lib/qroc.js';
+import { propositionsDemo } from '../lib/qroc-ia.js';
 import { QCM_DEMO } from './demo-qcm.js';
 import { calculerSuivi } from '../lib/suivi.js';
 import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
@@ -35,6 +36,17 @@ function hasard(graine) {
 const REPONSES_QROC_DEMO = {
   DEMO_KFP2_Q1: ['TDM AP injecté', 'scanner abdomino-pelvien injecté', 'Scanner abdominopelvien avec injection', 'TDM abdomino-pelvienne', 'IRM abdominale', 'Échographie abdominale', 'tdm ap injecté', 'Scaner abdomino-pelvien injecté'],
   DEMO_KFP2_Q2: ['Diverticulite', 'diveticulite aigue', 'Sigmoïdite', 'diverticulose', 'Diverticulite sigmoïdienne aiguë', 'Colite', 'diverticulite', 'Diverticulites'],
+};
+
+// Avis « de Claude » simulés en démo pour les réponses des copies fictives.
+const AVIS_CLAUDE_DEMO = {
+  'IRM abdominale': { decision: 'fausse', raison: "L'IRM n'est pas l'examen de première intention attendu : c'est le scanner abdomino-pelvien injecté." },
+  'Échographie abdominale': { decision: 'fausse', raison: "L'échographie n'est pas l'examen de première intention attendu ici." },
+  'TDM abdomino-pelvienne': { decision: 'partielle', raison: "Bon examen, mais l'injection de produit de contraste n'est pas précisée." },
+  'Sigmoïdite': { decision: 'juste', raison: 'Sigmoïdite diverticulaire : même diagnostic que la diverticulite sigmoïdienne.' },
+  'diverticulose': { decision: 'fausse', raison: "La diverticulose (présence de diverticules) n'est pas la diverticulite (leur inflammation)." },
+  'Colite': { decision: 'fausse', raison: 'Trop vague : ne nomme pas la diverticulite.' },
+  'diveticulite aigue': { decision: 'juste', raison: 'Faute de frappe sur « diverticulite » ; « aiguë » ne change pas le sens.' },
 };
 
 function donneesInitiales() {
@@ -178,7 +190,12 @@ function donneesInitiales() {
       });
   };
   semer(par('CCB n°2'), -10, 7, ['Girard']);
-  semer(partielA, -2, 3, ['Lambert']);
+  // Partiel blanc : réponses acceptées réduites à celles d'un export Théia
+  // (2 par QROC), pour qu'il reste des réponses à corriger (Claude, équipe).
+  for (const q of qcm.questions.filter((x) => x.serie_id === partielA.id && x.type === 'QROC')) {
+    qcm.corrections[q.id].reponses_qroc = qcm.corrections[q.id].reponses_qroc.slice(0, 2);
+  }
+  semer(partielA, -2, 5, ['Lambert']);
   // CCB n°2 : QROC déjà corrigées par l'équipe (réponses proches confirmées,
   // les autres refusées). Le partiel blanc garde des réponses à corriger.
   for (const q of qcm.questions.filter((x) => x.serie_id === par('CCB n°2').id && x.type === 'QROC')) {
@@ -593,6 +610,13 @@ export function creerBackendDemo() {
       exiger(estEquipe);
       Object.assign(db.corrections[questionId], champs);
       sauver();
+    },
+    // Démo : pas d'appel à Claude, propositions simulées.
+    async proposerQroc(questions) {
+      exiger(estEquipe);
+      await new Promise((r) => setTimeout(r, 1200));
+      const exemples = Object.fromEntries(Object.entries(AVIS_CLAUDE_DEMO).map(([k, v]) => [cle(k), v]));
+      return { propositions: propositionsDemo(questions.map((q) => ({ ...q, exemples }))), jetons: { entree: 0, sortie: 0 }, echecs: [], demo: true };
     },
     async modifierQuestion(questionId, champs) {
       exiger(estEquipe);

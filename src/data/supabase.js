@@ -245,6 +245,18 @@ export function creerBackendSupabase(url, cleAnon) {
     async modifierCorrection(questionId, champs) {
       verifier(await sb.from('corrections').update(champs).eq('question_id', questionId));
     },
+    // Claude propose la correction des QROC non reconnues (fonction Supabase
+    // corriger-qroc, qui garde la clé API secrète). Ne modifie rien.
+    async proposerQroc(questions) {
+      const { data, error } = await sb.functions.invoke('corriger-qroc', { body: { questions } });
+      if (error) {
+        let detail = '';
+        try { detail = (await error.context?.json?.())?.erreur || ''; } catch { /* réponse non JSON */ }
+        if (!detail && /not found|404|Failed to send/i.test(error.message || '')) detail = "La correction par Claude n'est pas encore installée sur le serveur (fonction corriger-qroc).";
+        throw new Error(detail || error.message);
+      }
+      return data;
+    },
     // Type (QRM/QRP), nombre de réponses attendues, coefficient, statut (neutralisée, annulée).
     async modifierQuestion(questionId, champs) {
       verifier(await sb.from('questions').update(champs).eq('id', questionId));
