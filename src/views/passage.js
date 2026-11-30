@@ -80,7 +80,7 @@ function messageAttente(s, infos) {
   if (infos.publication === 'jamais') return "Les résultats de cette épreuve ne sont pas affichés dans l'app.";
   if (infos.publication === 'date' && infos.publication_le && new Date() < new Date(infos.publication_le))
     return `Votre note et votre rang seront publiés le ${dateLongue(infos.publication_le).toLowerCase()} à ${heure(infos.publication_le)}.`;
-  if (infos.qroc_en_cours) return "Correction en cours : l'équipe vérifie les réponses aux QROC. Votre note et votre rang apparaîtront ici dès qu'elle aura fini.";
+  if (infos.qroc_en_cours) return 'Correction des QROC en cours : votre note et votre rang apparaîtront ici dans quelques minutes.';
   return 'Votre note et votre rang apparaîtront ici dans quelques minutes, le temps que les dernières copies arrivent.';
 }
 
@@ -89,6 +89,9 @@ async function accueilEpreuve(app, s, infos, copie, ouverte, horloge) {
   const equipe = estEquipe(app.profil);
   const avant = horloge() < Date.parse(s.debut);
   const resultat = copie ? await app.api.monResultat(s.id).catch(() => null) : null;
+  // QROC pas encore corrigées : relance la correction automatique par Claude
+  // (sans attendre ; le serveur ne la lance qu'une fois à la fois).
+  if (copie && infos.qroc_en_cours) app.api.corrigerQrocClaude(s.id).catch(() => {});
 
   let etat;
   if (copie?.rendue_le) etat = html`<p class="alerte vert">Copie envoyée le ${dateLongue(copie.rendue_le).toLowerCase()} à ${heure(copie.rendue_le)}.</p>`;
@@ -431,6 +434,7 @@ async function passage(app, s, copie, horloge, lu) {
         if (!(await file.toutEnvoyer())) throw new Error('Pas de connexion internet.');
         if (fini) return; // fermée par le serveur pendant l'envoi
         await app.api.rendreCopie(s.id);
+        app.api.corrigerQrocClaude(s.id).catch(() => {}); // QROC corrigées par Claude dès la copie rendue
         conclure(auto ? 'Temps écoulé : votre copie a été envoyée.' : 'Copie envoyée.');
       } catch (err) {
         if (fini) return;

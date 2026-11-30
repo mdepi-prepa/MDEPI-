@@ -6,7 +6,7 @@ import { formatNote, points } from '../../lib/bareme.js';
 import { parsePackage, lireFichiers, versDossiers } from '../../lib/qti.js';
 import { aPlat, chargerImages, csvResultats, csvCopies, telecharger, questionCourte, qrocACorriger } from '../../lib/qcm.js';
 import { corrigerQroc, cle } from '../../lib/qroc.js';
-import { DECISIONS, demandeCorrection, propositionsValides, appliquerPropositions, ranger } from '../../lib/qroc-ia.js';
+import { DECISIONS, ranger } from '../../lib/qroc-ia.js';
 import { enteteAdmin } from './index.js';
 import { qcmCorrige, bandeauNote } from '../qcm-rendu.js';
 import { vide } from '../commun.js';
@@ -364,9 +364,12 @@ const ETATS = {
   exact: ['Juste', 'Correspond à une réponse acceptée'],
 };
 const ORDRE = { faux: 0, approche: 1, partielle: 2, refusee: 3, exact: 4 };
-// Propositions de Claude en attente de validation, par épreuve (gardées le
-// temps de la visite : rien n'est enregistré tant que l'équipe n'a pas validé).
-const PROPOSITIONS = new Map();
+// Correction automatique par Claude : en cours (épreuve), déjà tentée à
+// l'ouverture de la page (pas de relance en boucle si elle échoue), dernière erreur.
+const CLAUDE_EN_COURS = new Set();
+const CLAUDE_TENTE = new Set();
+const CLAUDE_ERREUR = new Map();
+const MODE_AVIS = { juste: 'exact', partielle: 'partielle', fausse: 'refusee' };
 
 export async function vueAdminQroc(app, { id }) {
   const s = await app.api.seance(id);
@@ -394,12 +397,11 @@ export async function vueAdminQroc(app, { id }) {
   };
   const listes = questions.map((q) => ({ q, g: groupes(q) }));
   const aVerifier = listes.reduce((n, l) => n + l.g.filter((x) => x.mode === 'approche' || x.mode === 'faux').length, 0);
-  // Propositions de Claude encore utiles (réponses toujours à corriger).
-  const enAttente = (x) => x.mode === 'approche' || x.mode === 'faux';
-  const props = PROPOSITIONS.get(id) || {};
-  const propDe = (q, x) => enAttente(x) && (props[q.id] || []).find((p) => cle(p.reponse) === cle(x.textes[0]));
-  const aValider = (q, g) => g.map((x) => propDe(q, x)).filter(Boolean);
-  const nbProps = listes.reduce((n, l) => n + aValider(l.q, l.g).length, 0);
+  // Avis de Claude (correction automatique), par question et réponse.
+  const avis = new Map((await app.api.avisQroc(questions.map((q) => q.id)).catch(() => [])).map((a) => [`${a.question_id}|${a.cle}`, a]));
+  const avisDe = (q, x) => avis.get(`${q.id}|${cle(x.textes[0])}`);
+  const parClaude = listes.reduce((n, l) => n + l.g.filter((x) => avisDe(l.q, x)).length, 0);
+  const enCours = CLAUDE_EN_COURS.has(id);
 
   const vue = html`<div class="page">
     ${enteteAdmin('Correction des QROC', `#/admin/epreuves/${id}/resultats`)}
@@ -409,15 +411,19 @@ export async function vueAdminQroc(app, { id }) {
       <p class="${aVerifier ? 'alerte attention' : 'aide'}">${aVerifier ? `${aVerifier} réponse${aVerifier > 1 ? 's' : ''} à corriger (non reconnue${aVerifier > 1 ? 's' : ''}, ou acceptée${aVerifier > 1 ? 's' : ''} car proche${aVerifier > 1 ? 's' : ''}). Tant qu'il en reste, les étudiants ne voient ni leur note ni leur rang.` : 'Toutes les réponses sont corrigées : notes et rangs peuvent être publiés.'}</p>
       <p class="aide">Pour chaque réponse : Accepter (1 point), Acceptable (0,5 point) ou Refuser (0). Les notes de toute la série sont recalculées.</p>
     </section>
-    ${aVerifier
+    ${questions.length
       ? html`<section class="carte pile claude-qroc">
-          <h2>Correction par Claude</h2>
-          ${nbProps
-            ? html`<p>Claude propose une correction pour <strong>${nbProps} réponse${nbProps > 1 ? 's' : ''}</strong> (voir « Claude propose » dans chaque question). Rien n'est enregistré tant que vous n'avez pas validé ; vous pouvez aussi choisir vous-même réponse par réponse.</p>
-              <div class="actions-ligne"><button class="btn plein" data-valider-tout>Valider les ${nbProps} proposition${nbProps > 1 ? 's' : ''} de Claude</button><button class="btn lien" data-oublier>Effacer les propositions</button></div>`
-            : html`<p>Claude lit chaque question, les réponses acceptées et le commentaire de correction, puis propose pour les ${aVerifier} réponse${aVerifier > 1 ? 's' : ''} à corriger : juste (1 point), acceptable (0,5) ou fausse (0), avec sa raison. Vous validez ensuite d'un clic.</p>
-              <p class="aide">Seul le texte des réponses est envoyé, jamais le nom des étudiants.</p>
-              <div class="actions-ligne"><button class="btn plein" data-claude>Faire corriger par Claude</button></div>`}
+          <h2>Correction automatique par Claude</h2>
+          <p>Dès que les copies sont rendues, Claude corrige les réponses que l'app ne reconnaît pas : il lit la question, les réponses acceptées et le commentaire de correction, et met juste (1 point), acceptable (0,5) ou fausse (0). Sa raison est affichée sous chaque réponse. Vous pouvez changer chaque décision : les notes sont recalculées.</p>
+          ${enCours
+            ? html`<p class="alerte">Claude corrige ${aVerifier} réponse${aVerifier > 1 ? 's' : ''}… La page se met à jour seule (une minute environ).</p>`
+            : aVerifier
+              ? html`<p class="alerte attention">${CLAUDE_ERREUR.get(id) || `${aVerifier} réponse${aVerifier > 1 ? 's' : ''} pas encore corrigée${aVerifier > 1 ? 's' : ''} par Claude.`}</p>
+                <div class="actions-ligne"><button class="btn plein" data-claude>Lancer la correction par Claude</button></div>`
+              : parClaude
+                ? html`<p class="aide">${parClaude} réponse${parClaude > 1 ? 's' : ''} corrigée${parClaude > 1 ? 's' : ''} par Claude dans cette épreuve.</p>`
+                : ''}
+          <p class="aide">Seul le texte des réponses est envoyé à Claude, jamais le nom des étudiants.</p>
         </section>`
       : ''}
     ${listes.length
@@ -436,14 +442,13 @@ export async function vueAdminQroc(app, { id }) {
                 : ''}
             </div>
             <form class="ligne-ajout" data-ajout="${q.id}"><input name="r" placeholder="Ajouter une réponse acceptée" aria-label="Ajouter une réponse acceptée"><button class="btn contour">Ajouter</button></form>
-            ${aValider(q, g).length > 1 ? html`<button class="btn contour" data-valider-question>Valider les ${aValider(q, g).length} propositions de Claude pour cette question</button>` : ''}
             ${g.length
               ? html`<div class="tableau-defile"><table class="tableau">
                   <thead><tr><th>Réponse des étudiants</th><th>Copies</th><th>Correction</th><th></th></tr></thead>
                   <tbody>${g.map(
                     (x) => html`<tr class="qroc-${x.mode}">
-                      <td><strong>${x.textes[0]}</strong>${x.textes.length > 1 ? html`<br><span class="aide">aussi : ${x.textes.slice(1, 4).join(' · ')}</span>` : ''}${propDe(q, x)
-                        ? html`<div class="claude-avis"><span class="aide">Claude propose</span> <span class="etiquette ${propDe(q, x).decision === 'juste' ? 'ok' : propDe(q, x).decision === 'fausse' ? 'annulee' : ''}">${DECISIONS[propDe(q, x).decision].libelle} · ${DECISIONS[propDe(q, x).decision].points}</span><br><span class="aide">${propDe(q, x).raison}</span></div>`
+                      <td><strong>${x.textes[0]}</strong>${x.textes.length > 1 ? html`<br><span class="aide">aussi : ${x.textes.slice(1, 4).join(' · ')}</span>` : ''}${avisDe(q, x)
+                        ? html`<div class="claude-avis"><span class="aide">${MODE_AVIS[avisDe(q, x).decision] === x.mode ? 'Corrigée par Claude' : 'Claude avait mis'}</span> <span class="etiquette ${avisDe(q, x).decision === 'juste' ? 'ok' : avisDe(q, x).decision === 'fausse' ? 'annulee' : ''}">${DECISIONS[avisDe(q, x).decision].libelle} · ${DECISIONS[avisDe(q, x).decision].points}</span><br><span class="aide">${avisDe(q, x).raison}</span></div>`
                         : ''}</td>
                       <td>${x.n}</td>
                       <td><span class="etiquette ${x.juste ? 'ok' : x.mode === 'partielle' ? '' : 'annulee'}">${ETATS[x.mode][0]}</span>${x.mode === 'approche' ? html`<br><span class="aide">proche de « ${x.acceptee} »</span>` : ''}</td>
@@ -474,51 +479,25 @@ export async function vueAdminQroc(app, { id }) {
       }
     };
     // Une réponse va dans une seule liste : acceptées, acceptables (0,5) ou refusées (ranger, qroc-ia.js).
-    const valider = async (ids) => {
+    const lancerClaude = async () => {
+      CLAUDE_TENTE.add(id);
+      CLAUDE_EN_COURS.add(id);
+      CLAUDE_ERREUR.delete(id);
+      app.rafraichir(true);
       try {
-        for (const qid of ids) {
-          const l = listes.find((x) => x.q.id === qid);
-          const liste = l ? aValider(l.q, l.g) : [];
-          if (liste.length) await app.api.modifierCorrection(qid, appliquerPropositions(corrections[qid], liste));
-          if (props[qid]) props[qid] = props[qid].filter((p) => !liste.includes(p));
-        }
-        app.message('Propositions de Claude validées, notes recalculées.');
+        const r = await app.api.corrigerQrocClaude(id);
+        if (r?.occupee) await new Promise((ok) => setTimeout(ok, 20000)); // déjà lancée par une copie rendue
+        else if (r?.echecs?.length) CLAUDE_ERREUR.set(id, `Claude n'a pas pu corriger ${r.echecs.length} question${r.echecs.length > 1 ? 's' : ''} : relancez, ou corrigez à la main.`);
       } catch (err) {
-        app.message(err.message, 'erreur');
+        CLAUDE_ERREUR.set(id, err.message);
       }
-      app.rafraichir();
+      CLAUDE_EN_COURS.delete(id);
+      if (location.hash.endsWith(`/${id}/qroc`)) app.rafraichir(true); // seulement si l'équipe est restée sur la page
     };
+    // À l'ouverture : réponses pas encore corrigées → Claude les corrige.
+    if (aVerifier && !enCours && !CLAUDE_TENTE.has(id)) setTimeout(lancerClaude, 0);
     el.addEventListener('click', async (e) => {
-      const c = e.target.closest('[data-claude],[data-valider-tout],[data-oublier],[data-valider-question]');
-      if (c) {
-        if (c.dataset.claude !== undefined) {
-          const demande = demandeCorrection(listes, corrections);
-          c.disabled = true;
-          c.textContent = `Claude corrige ${aVerifier} réponse${aVerifier > 1 ? 's' : ''}… (environ une minute)`;
-          try {
-            const r = await app.api.proposerQroc(demande);
-            const valides = propositionsValides(demande, r.propositions);
-            PROPOSITIONS.set(id, valides);
-            const n = Object.values(valides).reduce((a, l) => a + l.length, 0);
-            app.message(r.echecs?.length
-              ? `Claude a proposé ${n} correction${n > 1 ? 's' : ''} ; ${r.echecs.length} question${r.echecs.length > 1 ? 's' : ''} n'ont pas pu être corrigées (réessayez ou corrigez à la main).`
-              : `Claude a proposé ${n} correction${n > 1 ? 's' : ''} : vérifiez, puis validez.`, r.echecs?.length ? 'erreur' : undefined);
-          } catch (err) {
-            app.message(err.message, 'erreur');
-          }
-          app.rafraichir();
-        } else if (c.dataset.validerTout !== undefined) {
-          c.disabled = true;
-          valider(Object.keys(props));
-        } else if (c.dataset.validerQuestion !== undefined) {
-          c.disabled = true;
-          valider([c.closest('[data-question]').dataset.question]);
-        } else {
-          PROPOSITIONS.delete(id);
-          app.rafraichir();
-        }
-        return;
-      }
+      if (e.target.closest('[data-claude]')) return lancerClaude();
       const b = e.target.closest('[data-accepter],[data-refuser],[data-partielle],[data-refuser-reste]');
       if (!b) return;
       const qid = b.closest('[data-question]').dataset.question;

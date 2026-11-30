@@ -4,7 +4,7 @@
 import { peutVoirSeance, peutVoirAnnonce, peutVoirFiche, estAdmin, estEquipe } from '../lib/acces.js';
 import { serieDe, noterCopie, imagesUtilisees, renommerImages, qrocACorriger } from '../lib/qcm.js';
 import { corrigerQroc, cle } from '../lib/qroc.js';
-import { propositionsDemo } from '../lib/qroc-ia.js';
+import { propositionsDemo, ranger, DECISIONS } from '../lib/qroc-ia.js';
 import { QCM_DEMO } from './demo-qcm.js';
 import { calculerSuivi } from '../lib/suivi.js';
 import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
@@ -611,12 +611,41 @@ export function creerBackendDemo() {
       Object.assign(db.corrections[questionId], champs);
       sauver();
     },
-    // Démo : pas d'appel à Claude, propositions simulées.
-    async proposerQroc(questions) {
-      exiger(estEquipe);
-      await new Promise((r) => setTimeout(r, 1200));
+    // Démo : correction automatique « par Claude » simulée (mêmes règles que
+    // qroc_pour_claude et appliquer_avis_qroc dans schema.sql).
+    async corrigerQrocClaude(seanceId) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const s = db.seances.find((x) => x.id === seanceId);
+      if (!s) return { corrigees: 0, echecs: [] };
+      const serie = serieDe(s);
+      const ids = new Set(db.seances.filter((x) => serieDe(x) === serie && !x.annulee).map((x) => x.id));
+      const copies = db.copies.filter((c) => ids.has(c.seance_id) && (c.rendue_le || finie(db.seances.find((x) => x.id === c.seance_id))));
       const exemples = Object.fromEntries(Object.entries(AVIS_CLAUDE_DEMO).map(([k, v]) => [cle(k), v]));
-      return { propositions: propositionsDemo(questions.map((q) => ({ ...q, exemples }))), jetons: { entree: 0, sortie: 0 }, echecs: [], demo: true };
+      db.avis_qroc ||= [];
+      let corrigees = 0;
+      for (const q of db.questions.filter((x) => x.serie_id === serie && x.type === 'QROC' && (x.statut || 'normale') === 'normale')) {
+        const c = db.corrections[q.id];
+        const par = new Map();
+        for (const cp of copies) {
+          const t = cp.reponses[q.id]?.texte?.trim();
+          if (!t || !['approche', 'faux'].includes(corrigerQroc(t, c.reponses_qroc, c.refusees_qroc, c.partielles_qroc).mode)) continue;
+          if (!par.has(cle(t))) par.set(cle(t), t);
+        }
+        if (!par.size) continue;
+        const [avis] = Object.values(propositionsDemo([{ id: q.id, acceptees: c.reponses_qroc, reponses: [...par.values()], exemples }]));
+        for (const v of avis) {
+          Object.assign(c, ranger(c, v.reponse, DECISIONS[v.decision].liste));
+          db.avis_qroc = db.avis_qroc.filter((x) => !(x.question_id === q.id && x.cle === cle(v.reponse)));
+          db.avis_qroc.push({ question_id: q.id, cle: cle(v.reponse), texte: v.reponse, decision: v.decision, raison: v.raison, cree_le: new Date().toISOString() });
+          corrigees++;
+        }
+      }
+      sauver();
+      return { corrigees, echecs: [] };
+    },
+    async avisQroc(questionIds) {
+      exiger(estEquipe);
+      return (db.avis_qroc || []).filter((x) => questionIds.includes(x.question_id));
     },
     async modifierQuestion(questionId, champs) {
       exiger(estEquipe);

@@ -1,24 +1,27 @@
-// Fonction Supabase « corriger-qroc » : Claude propose la correction des
-// réponses de QROC que la correction automatique ne reconnaît pas.
+// Fonction Supabase « corriger-qroc » : Claude corrige automatiquement les
+// réponses de QROC que la correction tolérante ne reconnaît pas.
 //
-// Appelée depuis le back-office (écran « Correction des QROC ») par un membre
-// de l'équipe. Elle ne modifie RIEN dans la base : elle renvoie des
-// propositions (juste / acceptable / fausse + raison) que l'équipe valide.
+// Appelée par l'app quand un étudiant rend sa copie ou ouvre son résultat,
+// et quand l'équipe ouvre « Correction des QROC ». Pour la série de l'épreuve,
+// elle lit les réponses encore « à corriger » (qroc_pour_claude), demande
+// l'avis de Claude et l'applique (appliquer_avis_qroc) : juste (1 point),
+// acceptable (0,5) ou fausse (0), avec la raison gardée pour l'équipe.
+// Une réponse déjà corrigée (par Claude ou l'équipe) n'est jamais renvoyée
+// à Claude ni modifiée : l'équipe garde la main au back-office.
 //
 // Mise en place (une fois) :
 //   1. Créer une clé API sur https://platform.claude.com (compte payant).
 //   2. Supabase > Edge Functions > Secrets : ANTHROPIC_API_KEY = la clé.
 //   3. Déployer : supabase functions deploy corriger-qroc
-//      (ou copier ce fichier dans Supabase > Edge Functions > Deploy a new function).
+//      (ou coller ce fichier dans Supabase > Edge Functions > Deploy a new function).
 //
-// Entrée  : { questions: [{ id, contexte, enonce, acceptees, partielles, refusees, commentaire, reponses: [texte] }] }
-// Sortie  : { propositions: { [id]: [{ reponse, decision, raison }] }, jetons: { entree, sortie } }
+// Entrée : { seance }  ·  Sortie : { corrigees, echecs } (ou { occupee: true })
 
 import Anthropic from 'npm:@anthropic-ai/sdk';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 const MODELE = 'claude-opus-5-5';
-const MAX_QUESTIONS = 60;
+const MAX_QUESTIONS = 80;
 const MAX_REPONSES = 150;
 
 const CORS = {
@@ -65,6 +68,16 @@ type Question = {
   refusees?: string[]; commentaire?: string; reponses: string[];
 };
 
+// Texte sans balises HTML (énoncés stockés en HTML).
+const texteBrut = (h?: string) =>
+  String(h ?? '')
+    .replace(/<img[^>]*>/gi, ' [image] ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 const liste = (l?: string[]) => (l && l.length ? l.map((x) => `- ${x}`).join('\n') : '(aucune)');
 
 function demande(q: Question) {
@@ -79,38 +92,13 @@ function demande(q: Question) {
   ].filter(Boolean).join('\n\n');
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method !== 'POST') return reponse({ erreur: 'Méthode non permise.' }, 405);
-
-  // Seule l'équipe (admin, enseignant) peut demander une correction.
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-  });
-  const { data: equipe, error } = await sb.rpc('est_equipe');
-  if (error || !equipe) return reponse({ erreur: "Réservé à l'équipe." }, 403);
-
-  const cleApi = Deno.env.get('ANTHROPIC_API_KEY');
-  if (!cleApi) return reponse({ erreur: "La clé API de Claude n'est pas encore réglée (secret ANTHROPIC_API_KEY dans Supabase)." }, 503);
-
-  let questions: Question[];
-  try {
-    questions = ((await req.json())?.questions ?? []) as Question[];
-  } catch {
-    return reponse({ erreur: 'Demande illisible.' }, 400);
-  }
-  questions = questions
-    .filter((q) => q && typeof q.id === 'string' && typeof q.enonce === 'string' && Array.isArray(q.reponses) && q.reponses.length)
-    .slice(0, MAX_QUESTIONS)
-    .map((q) => ({ ...q, reponses: q.reponses.map(String).slice(0, MAX_REPONSES) }));
-  if (!questions.length) return reponse({ propositions: {}, jetons: { entree: 0, sortie: 0 } });
-
-  const client = new Anthropic({ apiKey: cleApi });
-  const jetons = { entree: 0, sortie: 0 };
-  const propositions: Record<string, unknown[]> = {};
+async function corrigerSerie(admin: SupabaseClient, client: Anthropic, serie: string) {
+  const { data: questions, error } = await admin.rpc('qroc_pour_claude', { p_serie: serie });
+  if (error) throw error;
+  let corrigees = 0;
   const echecs: string[] = [];
-
   const corriger = async (q: Question) => {
+    q = { ...q, contexte: texteBrut(q.contexte).slice(0, 4000), enonce: texteBrut(q.enonce).slice(0, 3000), commentaire: texteBrut(q.commentaire).slice(0, 3000), reponses: q.reponses.slice(0, MAX_REPONSES) };
     try {
       const r = await client.beta.messages.create({
         model: MODELE,
@@ -121,19 +109,71 @@ Deno.serve(async (req) => {
         system: [{ type: 'text', text: CONSIGNES, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: demande(q) }],
       } as never);
-      jetons.entree += r.usage?.input_tokens ?? 0;
-      jetons.sortie += r.usage?.output_tokens ?? 0;
       if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens') throw new Error(r.stop_reason);
       const texte = r.content.filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
-      propositions[q.id] = JSON.parse(texte).verdicts ?? [];
+      const verdicts = (JSON.parse(texte).verdicts ?? []) as { reponse: string; decision: string; raison: string }[];
+      // Seules les réponses envoyées sont appliquées, chacune une fois.
+      const voulues = new Set(q.reponses);
+      for (const v of verdicts) {
+        if (!voulues.delete(v.reponse)) continue;
+        const { data: ok } = await admin.rpc('appliquer_avis_qroc', { p_question: q.id, p_texte: v.reponse, p_decision: v.decision, p_raison: v.raison });
+        if (ok) corrigees++;
+      }
     } catch (e) {
       console.error('corriger-qroc', q.id, e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : String(e));
       echecs.push(q.id);
     }
   };
+  const liste = ((questions ?? []) as Question[]).slice(0, MAX_QUESTIONS);
+  // 5 questions à la fois, pour rester sous les limites de débit.
+  for (let i = 0; i < liste.length; i += 5) await Promise.all(liste.slice(i, i + 5).map(corriger));
+  return { corrigees, echecs, vues: liste.length };
+}
 
-  // 4 questions à la fois, pour rester sous les limites de débit.
-  for (let i = 0; i < questions.length; i += 4) await Promise.all(questions.slice(i, i + 4).map(corriger));
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return reponse({ erreur: 'Méthode non permise.' }, 405);
 
-  return reponse({ propositions, jetons, echecs });
+  // Tout compte actif de la MDEPi (la fonction ne renvoie aucune donnée).
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+  });
+  const { data: actif } = await sb.rpc('est_actif');
+  if (!actif) return reponse({ erreur: 'Connexion requise.' }, 403);
+
+  const cleApi = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!cleApi) return reponse({ erreur: "La clé API de Claude n'est pas encore réglée (secret ANTHROPIC_API_KEY dans Supabase)." }, 503);
+
+  let seance = '';
+  try {
+    seance = String((await req.json())?.seance ?? '');
+  } catch { /* corps vide */ }
+  if (!/^[0-9a-f-]{36}$/i.test(seance)) return reponse({ erreur: 'Épreuve inconnue.' }, 400);
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: s } = await admin.from('seances').select('id, serie, epreuve').eq('id', seance).maybeSingle();
+  if (!s?.epreuve) return reponse({ erreur: 'Épreuve inconnue.' }, 404);
+  const serie = s.serie || s.id;
+
+  // Une seule correction à la fois par série.
+  const { data: libre } = await admin.rpc('reserver_correction_ia', { p_serie: serie });
+  if (!libre) return reponse({ occupee: true });
+  try {
+    // Des copies rendues pendant la correction : un 2e (puis 3e) passage les prend.
+    const client = new Anthropic({ apiKey: cleApi });
+    let corrigees = 0;
+    let echecs: string[] = [];
+    for (let passage = 0; passage < 3; passage++) {
+      const r = await corrigerSerie(admin, client, serie);
+      corrigees += r.corrigees;
+      echecs = r.echecs;
+      if (!r.vues || r.vues === r.echecs.length) break;
+    }
+    return reponse({ corrigees, echecs });
+  } catch (e) {
+    console.error('corriger-qroc', String(e));
+    return reponse({ erreur: 'Correction impossible pour le moment.' }, 500);
+  } finally {
+    await admin.rpc('liberer_correction_ia', { p_serie: serie });
+  }
 });

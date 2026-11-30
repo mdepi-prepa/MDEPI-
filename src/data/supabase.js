@@ -245,10 +245,10 @@ export function creerBackendSupabase(url, cleAnon) {
     async modifierCorrection(questionId, champs) {
       verifier(await sb.from('corrections').update(champs).eq('question_id', questionId));
     },
-    // Claude propose la correction des QROC non reconnues (fonction Supabase
-    // corriger-qroc, qui garde la clé API secrète). Ne modifie rien.
-    async proposerQroc(questions) {
-      const { data, error } = await sb.functions.invoke('corriger-qroc', { body: { questions } });
+    // Correction automatique par Claude des QROC non reconnues d'une épreuve
+    // (fonction Supabase corriger-qroc, qui garde la clé API secrète).
+    async corrigerQrocClaude(seanceId) {
+      const { data, error } = await sb.functions.invoke('corriger-qroc', { body: { seance: seanceId } });
       if (error) {
         let detail = '';
         try { detail = (await error.context?.json?.())?.erreur || ''; } catch { /* réponse non JSON */ }
@@ -256,6 +256,11 @@ export function creerBackendSupabase(url, cleAnon) {
         throw new Error(detail || error.message);
       }
       return data;
+    },
+    // Avis de Claude sur les réponses de QROC (raison affichée à l'équipe).
+    async avisQroc(questionIds) {
+      if (!questionIds.length) return [];
+      return verifier(await sb.from('avis_qroc').select('*').in('question_id', questionIds));
     },
     // Type (QRM/QRP), nombre de réponses attendues, coefficient, statut (neutralisée, annulée).
     async modifierQuestion(questionId, champs) {

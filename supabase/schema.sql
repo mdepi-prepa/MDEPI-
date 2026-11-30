@@ -1326,3 +1326,116 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.avis_stages() from public, anon;
 grant execute on function public.avis_stages() to authenticated;
+
+-- =====================================================================
+-- Correction automatique des QROC par Claude (IA d'Anthropic)
+-- =====================================================================
+-- Les réponses de QROC que la correction tolérante ne reconnaît pas (ou
+-- accepte seulement car proches) sont corrigées par Claude dès que les
+-- copies sont rendues : la fonction Supabase « corriger-qroc » lit
+-- qroc_pour_claude, demande l'avis de Claude, puis l'applique avec
+-- appliquer_avis_qroc (la réponse va dans acceptées, acceptables ou
+-- refusées). L'équipe peut ensuite tout modifier au back-office.
+-- Seule la fonction serveur (clé service) appelle ces fonctions.
+
+-- Avis de Claude, gardés pour l'équipe (raison affichée au back-office).
+create table if not exists public.avis_qroc (
+  question_id uuid not null references public.questions(id) on delete cascade,
+  cle text not null,                    -- réponse mise en forme (cle_qroc)
+  texte text not null,
+  decision text not null check (decision in ('juste','partielle','fausse')),
+  raison text not null default '',
+  cree_le timestamptz not null default now(),
+  primary key (question_id, cle)
+);
+alter table public.avis_qroc enable row level security;
+drop policy if exists avis_qroc_equipe on public.avis_qroc;
+create policy avis_qroc_equipe on public.avis_qroc for select to authenticated using (public.est_equipe());
+revoke insert, update, delete on public.avis_qroc from anon, authenticated;
+
+-- Une seule correction à la fois par série (plusieurs étudiants rendent leur
+-- copie en même temps) : la série est « réservée » 3 minutes.
+create table if not exists public.qroc_ia_passages (
+  serie uuid primary key,
+  lance_le timestamptz not null default now()
+);
+alter table public.qroc_ia_passages enable row level security;
+revoke all on public.qroc_ia_passages from anon, authenticated;
+
+create or replace function public.reserver_correction_ia(p_serie uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare ok uuid;
+begin
+  insert into public.qroc_ia_passages (serie, lance_le) values (p_serie, now())
+  on conflict (serie) do update set lance_le = now()
+    where public.qroc_ia_passages.lance_le < now() - interval '3 minutes'
+  returning serie into ok;
+  return ok is not null;
+end $$;
+revoke execute on function public.reserver_correction_ia(uuid) from public, anon, authenticated;
+
+-- Libère la série à la fin de la correction (une copie rendue juste après
+-- peut alors relancer la correction tout de suite).
+create or replace function public.liberer_correction_ia(p_serie uuid)
+returns void language sql security definer set search_path = public as $$
+  delete from public.qroc_ia_passages where serie = p_serie
+$$;
+revoke execute on function public.liberer_correction_ia(uuid) from public, anon, authenticated;
+
+-- QROC d'une série qui ont des réponses à corriger (copies rendues ou
+-- séance terminée), avec tout ce que Claude doit lire. Une réponse par
+-- groupe (même réponse à la mise en forme près), la plus fréquente.
+create or replace function public.qroc_pour_claude(p_serie uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with r as (
+    select q.id as question_id, r.texte, public.cle_qroc(r.texte) as cle
+    from public.questions q
+    join public.corrections k on k.question_id = q.id
+    join public.reponses r on r.question_id = q.id
+    join public.copies c on c.id = r.copie_id
+    join public.seances s on s.id = c.seance_id
+    where q.serie_id = p_serie and q.type = 'QROC' and q.statut = 'normale' and not s.annulee
+      and (c.rendue_le is not null or public.epreuve_finie(s))
+      and public.qroc_etat(r.texte, k.reponses_qroc, k.refusees_qroc, k.partielles_qroc) in ('approche', 'faux')
+  ),
+  groupes as (
+    select question_id, cle, (array_agg(texte order by n desc, texte))[1] as texte
+    from (select question_id, cle, texte, count(*) as n from r group by 1, 2, 3) x
+    group by question_id, cle
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', q.id, 'contexte', d.contexte, 'enonce', q.enonce,
+           'acceptees', k.reponses_qroc, 'partielles', k.partielles_qroc, 'refusees', k.refusees_qroc,
+           'commentaire', k.commentaire, 'reponses', g.reponses) order by d.ordre, q.ordre), '[]'::jsonb)
+  from (select question_id, jsonb_agg(texte order by texte) as reponses from groupes group by question_id) g
+  join public.questions q on q.id = g.question_id
+  join public.dossiers d on d.id = q.dossier_id
+  join public.corrections k on k.question_id = q.id
+$$;
+revoke execute on function public.qroc_pour_claude(uuid) from public, anon, authenticated;
+
+-- Applique l'avis de Claude sur une réponse, seulement si elle est encore
+-- « à corriger » : une décision de l'équipe n'est jamais écrasée.
+create or replace function public.appliquer_avis_qroc(p_question uuid, p_texte text, p_decision text, p_raison text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare k public.corrections; t text := public.cle_qroc(p_texte);
+begin
+  if p_decision not in ('juste', 'partielle', 'fausse') or t = '' then return false; end if;
+  select * into k from public.corrections where question_id = p_question for update;
+  if not found or public.qroc_etat(p_texte, k.reponses_qroc, k.refusees_qroc, k.partielles_qroc) not in ('approche', 'faux') then
+    return false;
+  end if;
+  update public.corrections set
+    reponses_qroc = array(select x from unnest(reponses_qroc) x where public.cle_qroc(x) <> t)
+                    || case when p_decision = 'juste' then array[p_texte] else '{}'::text[] end,
+    partielles_qroc = array(select x from unnest(partielles_qroc) x where public.cle_qroc(x) <> t)
+                    || case when p_decision = 'partielle' then array[p_texte] else '{}'::text[] end,
+    refusees_qroc = array(select x from unnest(refusees_qroc) x where public.cle_qroc(x) <> t)
+                    || case when p_decision = 'fausse' then array[p_texte] else '{}'::text[] end
+  where question_id = p_question;
+  insert into public.avis_qroc (question_id, cle, texte, decision, raison)
+  values (p_question, t, p_texte, p_decision, left(coalesce(p_raison, ''), 300))
+  on conflict (question_id, cle) do update set texte = excluded.texte, decision = excluded.decision, raison = excluded.raison, cree_le = now();
+  return true;
+end $$;
+revoke execute on function public.appliquer_avis_qroc(uuid, text, text, text) from public, anon, authenticated;

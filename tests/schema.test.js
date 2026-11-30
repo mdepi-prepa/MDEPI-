@@ -481,6 +481,37 @@ describe('QCM des épreuves', () => {
     await en(ids.prof, `update corrections set reponses_qroc = '{ECG,électrocardiogramme}', partielles_qroc = '{}', refusees_qroc = '{}' where question_id = $1`, [q.q2]);
     expect(Number((await en(ids.camille, 'select points from mon_resultat($1)', [q.e]))[0].points)).toBe(1.5);
   });
+  it('QROC corrigées automatiquement par Claude (fonction serveur), sans écraser l’équipe', async () => {
+    await en(ids.prof, `update corrections set reponses_qroc = '{scanner}', partielles_qroc = '{}', refusees_qroc = '{}' where question_id = $1`, [q.q2]);
+    // Réservé à la fonction serveur (clé service) : ni étudiant, ni équipe depuis l'app.
+    await expect(en(ids.camille, 'select qroc_pour_claude($1)', [q.e])).rejects.toThrow(/permission/);
+    await expect(en(ids.prof, `select appliquer_avis_qroc($1, 'ECG', 'juste', '')`, [q.q2])).rejects.toThrow(/permission/);
+    await expect(en(ids.prof, 'select reserver_correction_ia($1)', [q.e])).rejects.toThrow(/permission/);
+    const [{ j }] = (await db.query('select qroc_pour_claude($1) as j', [q.e])).rows;
+    expect(j).toHaveLength(1);
+    expect(j[0]).toMatchObject({ id: q.q2, acceptees: ['scanner'] });
+    expect(j[0].reponses).toHaveLength(1); // « ECG » et « Électrocardiogramme » : une seule réponse une fois mise en forme
+    // Une seule correction à la fois par série.
+    expect((await db.query('select reserver_correction_ia($1) as ok', [q.e])).rows[0].ok).toBe(true);
+    expect((await db.query('select reserver_correction_ia($1) as ok', [q.e])).rows[0].ok).toBe(false);
+    await db.query('select liberer_correction_ia($1)', [q.e]);
+    expect((await db.query('select reserver_correction_ia($1) as ok', [q.e])).rows[0].ok).toBe(true);
+    await db.query('select liberer_correction_ia($1)', [q.e]);
+    // Claude juge la réponse acceptable : 0,5 point, note et rang visibles.
+    expect((await db.query(`select appliquer_avis_qroc($1, $2, 'partielle', 'Imprécis') as ok`, [q.q2, j[0].reponses[0]])).rows[0].ok).toBe(true);
+    expect((await en(ids.camille, 'select qroc_en_cours from infos_qcm($1)', [q.e]))[0].qroc_en_cours).toBe(false);
+    expect(Number((await en(ids.camille, 'select points from mon_resultat($1)', [q.e]))[0].points)).toBe(1);
+    expect((await db.query('select qroc_pour_claude($1) as j', [q.e])).rows[0].j).toEqual([]);
+    // Une réponse déjà corrigée n'est plus modifiée par Claude.
+    expect((await db.query(`select appliquer_avis_qroc($1, 'ECG', 'fausse', '') as ok`, [q.q2])).rows[0].ok).toBe(false);
+    // L'avis (et sa raison) : lisible par l'équipe seulement, jamais modifiable depuis l'app.
+    expect(await en(ids.camille, 'select * from avis_qroc')).toEqual([]);
+    expect(await en(ids.prof, 'select decision, raison from avis_qroc where question_id = $1', [q.q2])).toEqual([{ decision: 'partielle', raison: 'Imprécis' }]);
+    await expect(en(ids.prof, `update avis_qroc set raison = 'x'`)).rejects.toThrow(/permission/);
+    // L'équipe change ensuite la décision à la main : juste.
+    await en(ids.prof, `update corrections set reponses_qroc = '{ECG,électrocardiogramme}', partielles_qroc = '{}', refusees_qroc = '{}' where question_id = $1`, [q.q2]);
+    expect(Number((await en(ids.camille, 'select points from mon_resultat($1)', [q.e]))[0].points)).toBe(1.5);
+  });
   it('publication des résultats : jamais, ou à partir d’une date', async () => {
     await en(ids.prof, `update seances set publication = 'jamais' where id = $1`, [q.e]);
     expect(await en(ids.camille, 'select * from mon_resultat($1)', [q.e])).toEqual([]);
