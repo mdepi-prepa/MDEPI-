@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { html, urlSure } from '../src/lib/html.js';
+import { niveauRang } from '../src/lib/bareme.js';
 import { lireCsvInscrits } from '../src/lib/csv.js';
 import { genererIcs } from '../src/lib/ics.js';
 import { peutVoirSeance, peutVoirAnnonce } from '../src/lib/acces.js';
@@ -117,5 +118,18 @@ describe('règles de visibilité (mode démo, identiques au SQL)', () => {
   it('annonces par promo', () => {
     expect(peutVoirAnnonce({ role: 'etudiant', promo: 'D1' }, { promos: ['D2'] })).toBe(false);
     expect(peutVoirAnnonce({ role: 'admin' }, { promos: ['D2'] })).toBe(true);
+  });
+});
+
+describe('niveauRang', () => {
+  it('colore selon le tiers de la promo', () => {
+    expect(niveauRang(1, 1)).toBe('haut');
+    expect(niveauRang(1, 2)).toBe('haut');
+    expect(niveauRang(2, 2)).toBe('bas');
+    expect(niveauRang(2, 3)).toBe('milieu');
+    expect(niveauRang(34, 100)).toBe('haut');
+    expect(niveauRang(50, 100)).toBe('milieu');
+    expect(niveauRang(80, 100)).toBe('bas');
+    expect(niveauRang(null, 10)).toBe('');
   });
 });

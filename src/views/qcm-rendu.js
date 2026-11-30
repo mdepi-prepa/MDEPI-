@@ -3,7 +3,7 @@
 // commentaire de correction. Sert à l'étudiant (sa copie), à l'équipe
 // (sujet corrigé, copie d'un étudiant) et à l'impression (sauvegarde PDF).
 import { html, brut } from '../lib/html.js';
-import { points, verdict, formatNote, fatale, pointsPonderes, nbAttendues, coefficient } from '../lib/bareme.js';
+import { points, verdict, formatNote, niveauRang, fatale, pointsPonderes, nbAttendues, coefficient } from '../lib/bareme.js';
 import { lettre, htmlQcm, LIBELLES_TYPES } from '../lib/qcm.js';
 import { corrigerQroc } from '../lib/qroc.js';
 
@@ -141,7 +141,7 @@ export function bandeauNote(r) {
     <dl class="note-details">
       <div><dt>Points</dt><dd>${formatNote(r.points)} / ${r.total}</dd></div>
       ${r.moyenne != null ? html`<div><dt>Moyenne</dt><dd>${formatNote(r.moyenne)} / 20</dd></div>` : ''}
-      ${r.rang ? html`<div><dt>Rang</dt><dd>${r.rang}${r.rang === 1 ? 'er' : 'e'} sur ${r.effectif}</dd></div>` : ''}
+      ${r.rang ? html`<div class="classement-${niveauRang(r.rang, r.effectif)}"><dt>Rang</dt><dd>${r.rang}${r.rang === 1 ? 'er' : 'e'} sur ${r.effectif}</dd></div>` : ''}
     </dl>
   </div>`;
 }
