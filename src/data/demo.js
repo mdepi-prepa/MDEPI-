@@ -298,6 +298,24 @@ export function creerBackendDemo() {
       }
       sauver();
     }));
+  // Stages : listes de postes et avis des guides chargés à la première
+  // ouverture ; les évaluations faites dans l'app sont gardées dans db.avisStages.
+  let stagesCharges = null;
+  const chargerStages = () =>
+    (stagesCharges ??= import('./demo-stages.js').then(({ STAGES_DEMO }) => {
+      if (!db.avisStages) {
+        // Quelques évaluations d'exemple, faites « dans l'app » par d'autres étudiants.
+        const ex = (cle, promo, note, jours, champs) => ({ id: uid(), cle, promo, note, date: jour(-jours, 12).slice(0, 10), periode: jour(-jours, 12).slice(0, 7), user_id: 'autre@exemple.fr', champs });
+        db.avisStages = [
+          ex('attarian-timone', 'D2', 9, 18, { avis: 'Très bon stage, internes disponibles, on voit beaucoup de neuropathies et de myasthénies. On fait toutes les entrées.', horaires: '9h-17h30 en conventionnel, HDJ le matin', gestes: 'PL, ECG, gazo', presentations: 'Présentation à la visite du jeudi, 1 ECOS de fin de stage', gardes: 'Aucune', astreintes: '1 samedi matin', semiologie: 'Très satisfait', paraclinique: 'Plutôt satisfait' }),
+          ex('suissa-timone', 'D2', 8, 23, { avis: 'Stage AVC très formateur, NIHSS tous les jours. Ambiance top.', horaires: '8h15 aux soins intensifs, fin vers 17h', semiologie: 'Très satisfait', paraclinique: 'Très satisfait' }),
+          ex('gainnier-timone', 'D3', 9.5, 9, { avis: 'Le meilleur stage de réa : beaucoup de gestes encadrés, cours tous les jeudis.', gestes: 'KTA, échographie, PL', gardes: '2 gardes de 12 h' , semiologie: 'Très satisfait', paraclinique: 'Très satisfait' }),
+          ex('medecine-generale', 'D3', 10, 30, { avis: 'Cabinet du Dr Breton : très pédagogue, on consulte seul dès la 2e semaine.', horaires: '8h30-17h, vendredi 12h', semiologie: 'Très satisfait', paraclinique: 'Plutôt satisfait' }),
+        ];
+        sauver();
+      }
+      return STAGES_DEMO;
+    }));
   const mesRevs = () => {
     const p = profil();
     if (!p) throw new Error('Connectez-vous.');
@@ -353,6 +371,7 @@ export function creerBackendDemo() {
     reinitialiser() {
       db = donneesInitiales();
       itemsCharges = null; // listes d'items rechargées dans la nouvelle base
+      stagesCharges = null;
       sauver();
       notifier('SIGNED_OUT');
     },
@@ -860,6 +879,39 @@ export function creerBackendDemo() {
       exiger(estEquipe);
       db.fiches = db.fiches.filter((f) => f.id !== fiche.id);
       if (fiche.cle) contenus.delete(fiche.cle);
+      sauver();
+    },
+    // ---------- Stages ----------
+    async listeStages(promo) {
+      const d = await chargerStages();
+      return d.listes[promo] || null;
+    },
+    async servicesStages() {
+      const d = await chargerStages();
+      return d.services;
+    },
+    // Avis anonymes : on ne renvoie que la promo et la date, et « moi » pour les siens.
+    async avisStages() {
+      const d = await chargerStages();
+      const moi = profil()?.email;
+      const app = (db.avisStages || []).map(({ user_id, ...a }) => ({ ...a, source: 'app', moi: user_id === moi }));
+      return [...d.avis, ...app];
+    },
+    async enregistrerAvisStage(avis) {
+      await chargerStages();
+      const p = profil();
+      if (!p) throw new Error('Connectez-vous.');
+      const aujourdhui = new Date().toISOString().slice(0, 10);
+      const existant = db.avisStages.find((a) => a.user_id === p.email && a.cle === avis.cle);
+      const ligne = { cle: avis.cle, note: avis.note, periode: avis.periode, champs: avis.champs, promo: p.promo || '', date: aujourdhui, user_id: p.email };
+      if (existant) Object.assign(existant, ligne);
+      else db.avisStages.push({ id: uid(), ...ligne });
+      sauver();
+    },
+    async supprimerAvisStage(cle) {
+      await chargerStages();
+      const p = profil();
+      db.avisStages = db.avisStages.filter((a) => !(a.user_id === p?.email && a.cle === cle));
       sauver();
     },
     // ---------- EDN Tracker ----------

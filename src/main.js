@@ -29,6 +29,7 @@ import { vueProgres } from './views/progres.js';
 import { vueItems, vueItemsMatieres, vueItemsMatiere, vueItemsChercher, vueItem } from './views/items.js';
 import { vueAdminItems } from './views/admin/items.js';
 import { vueAdminSuivi } from './views/admin/suivi.js';
+import { vueStages, vueStage, vueStageEvaluer, vueScores, vueScore } from './views/stages.js';
 
 // Table des écrans : #/chemin → fonction d'affichage.
 const ROUTES = [
@@ -51,6 +52,12 @@ const ROUTES = [
   ['items/matiere/:matiere', vueItemsMatiere],
   ['items/chercher', vueItemsChercher],
   ['item/:cle', vueItem],
+  ['stages', vueStages],
+  ['stages/liste/:promo', vueStages],
+  ['stages/scores', vueScores],
+  ['stage/:cle', vueStage],
+  ['stage/:cle/evaluer', vueStageEvaluer],
+  ['score/:id', vueScore],
   ['profil', vueProfil],
   ['admin', vueAdmin, 'equipe'],
   ['admin/comptes', vueAdminComptes, 'admin'],
@@ -94,7 +101,8 @@ function trouverRoute(chemin) {
   return null;
 }
 
-// Menu latéral, en trois groupes (demande de julien du 29/11/2026).
+// Menu latéral, en groupes séparés par une ligne (demande de julien du
+// 29/11/2026 ; groupe Stages ajouté le 30/11/2026).
 const GROUPES_MENU = [
   [
     ['accueil', 'Accueil', icones.accueil],
@@ -109,6 +117,7 @@ const GROUPES_MENU = [
     ['cartes', 'Cartes', icones.cartes],
     ['items', 'EDN Tracker', icones.tracker],
   ],
+  [['stages', 'Stages', icones.stage]],
 ];
 
 // Menu replié (icônes seules) sur ordinateur : choix gardé sur l'appareil.
@@ -214,7 +223,7 @@ async function afficher(garderDefilement = false) {
 
   const route = trouverRoute(chemin) || trouverRoute('accueil');
   const refuse = (route.acces === 'equipe' && !estEquipe(app.profil)) || (route.acces === 'admin' && app.profil.role !== 'admin');
-  const onglet = route.motif.startsWith('admin') ? 'admin' : route.motif.split('/')[0].replace(/^seance$/, 'planning').replace(/^epreuve$/, 'epreuves').replace(/^fiche$/, 'cartes').replace(/^item$/, 'items');
+  const onglet = route.motif.startsWith('admin') ? 'admin' : route.motif.split('/')[0].replace(/^seance$/, 'planning').replace(/^epreuve$/, 'epreuves').replace(/^fiche$/, 'cartes').replace(/^item$/, 'items').replace(/^(stage|score)$/, 'stages');
 
   // Accent : couleur de la promo, bleu pétrole de la charte pour l'équipe.
   document.documentElement.style.setProperty('--accent', app.profil.promo ? couleurPromo(app.profil.promo) : '#0b7fa3');
