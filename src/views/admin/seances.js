@@ -69,24 +69,62 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
     s = source && { ...VIDE, ...source, id: undefined, serie: source.serie || source.id, annulee: false, modifiee_le: null, replay_url: '', replay_duree_min: null };
   } else s = nouvelle ? { ...VIDE, epreuve: !!epreuve } : await app.api.seance(id);
   if (!s) return { html: html`<div class="page">${enteteAdmin('Séance introuvable', '#/admin/seances')}</div>` };
+  // Ajout d'un groupe à une épreuve : nouvelle date et nouveau groupe à choisir.
+  const ajoutGroupe = !!copie && s.epreuve;
+  // Toutes les dates (une par groupe) de cette épreuve : même QCM, même classement.
+  const serie = s.epreuve && (copie || !nouvelle) ? await app.api.seancesSerie(copie || id) : [];
+  const actives = serie.filter((x) => !x.annulee);
+  const heureSource = ajoutGroupe ? versChampsDate(s.debut).heure : null;
+  if (ajoutGroupe) Object.assign(s, { debut: null, groupes: [] });
+  // Dates déjà passées « toute la promo » : on demande quel groupe les a passées,
+  // sinon les groupes suivants verraient le sujet et la correction en avance.
+  const aPreciser = ajoutGroupe ? actives.filter((x) => !x.groupes.length) : [];
   const retour = s.epreuve ? '#/admin/epreuves' : '#/admin/seances';
   const nom = s.epreuve ? 'épreuve' : 'séance';
-  const [groupes, tousDocs] = await Promise.all([app.api.groupes(), nouvelle ? [] : app.api.documents(id)]);
+  const [groupes, tousDocs, resultats] = await Promise.all([
+    app.api.groupes(),
+    nouvelle ? [] : app.api.documents(id),
+    s.epreuve && !nouvelle && serie.length ? app.api.resultatsEpreuve(id).catch(() => []) : [],
+  ]);
+  const nomsGroupes = (x) => x.groupes.map((g) => groupes.find((y) => y.id === g)?.nom).filter(Boolean).join(', ') || 'Toute la promo';
+  const copiesDe = (x) => resultats.filter((r) => r.seance_id === x.id).length;
+  const etat = (x) => (x.annulee ? 'Annulée' : new Date(x.fin) <= new Date() ? 'Passée' : new Date(x.debut) <= new Date() ? 'En cours' : 'À venir');
   // Seulement les PDF déposés sur cette séance (pas ceux des autres groupes de la série).
   const docs = tousDocs.filter((d) => d.seance_id === id);
-  const deb = s.debut ? versChampsDate(s.debut) : { date: '', heure: '18:30' };
+  const deb = s.debut ? versChampsDate(s.debut) : { date: '', heure: heureSource || '18:30' };
   const fin = s.fin ? versChampsDate(s.fin) : { heure: '21:30' };
   const lieuAutre = s.lieu && !LIEUX.includes(s.lieu);
   const matiereAutre = s.matiere && s.matiere !== TOUTES_MATIERES && !MATIERES.includes(s.matiere);
 
   const vue = html`<div class="page">
-    ${enteteAdmin(copie ? (s.epreuve ? "Dupliquer l'épreuve" : 'Dupliquer la séance') : nouvelle ? (s.epreuve ? 'Nouvelle épreuve' : 'Nouvelle séance') : `Modifier la ${nom}`, retour)}
-    ${copie ? html`<p class="aide">Copie de « ${s.titre} ». Changez la date et le groupe, puis enregistrez.${s.epreuve ? ' Le QCM et le classement sont partagés avec l’épreuve d’origine.' : ''}</p>` : ''}
+    ${enteteAdmin(ajoutGroupe ? 'Ajouter un groupe' : copie ? 'Dupliquer la séance' : nouvelle ? (s.epreuve ? 'Nouvelle épreuve' : 'Nouvelle séance') : `Modifier la ${nom}`, ajoutGroupe ? `#/admin/seances/${copie}` : retour)}
+    ${ajoutGroupe
+      ? html`<div class="carte pile-mini">
+          <p><strong>${s.titre}</strong> : même épreuve, pas de copie. Choisissez la date du nouveau groupe et cochez-le.</p>
+          <p class="aide">Même QCM, et un seul classement : les notes des groupes déjà passés restent, celles du nouveau groupe s'y ajoutent à la fin de son épreuve. Personne n'est compté absent à la date d'un autre groupe.</p>
+          ${serie.length ? html`<ul class="liste-simple">${serie.map((x) => html`<li><strong>${nomsGroupes(x)}</strong> · ${dateCourte(x.debut)}, ${plageHoraire(x.debut, x.fin)}${x.annulee ? ' (annulée)' : ''}</li>`)}</ul>` : ''}
+        </div>`
+      : copie ? html`<p class="aide">Copie de « ${s.titre} ». Changez la date et le groupe, puis enregistrez.</p>` : ''}
     ${s.epreuve && !nouvelle && !copie
       ? html`<div class="carte ligne-info"><span class="pile-mini"><strong>QCM de l'épreuve</strong><span class="aide">Import Théia, aperçu corrigé, résultats, notes et sauvegarde des copies.</span></span>
           <a class="btn plein" href="#/admin/epreuves/${s.id}/qcm">Ouvrir</a></div>`
       : ''}
+    ${s.epreuve && !nouvelle && !copie
+      ? html`<section class="carte pile">
+          <h2 class="titre-section">Groupes et dates</h2>
+          <p class="aide">Une seule épreuve pour tous les groupes : même QCM et un classement commun. Pour la faire passer à un autre groupe, ajoutez-le ici (inutile de recréer l'épreuve).</p>
+          <div>${serie.map(
+            (x) => html`<div class="ligne-info" style="padding-left: 0; padding-right: 0"><span class="pile-mini"><strong>${nomsGroupes(x)}</strong><span class="aide">${dateCourte(x.debut)}, ${plageHoraire(x.debut, x.fin)} · ${etat(x)}${s.epreuve && copiesDe(x) ? ` · ${copiesDe(x)} copie${copiesDe(x) > 1 ? 's' : ''}` : ''}</span></span>
+              ${x.id === s.id ? html`<span class="aide">Cette date</span>` : html`<a class="lien-petit" href="#/admin/seances/${x.id}">Modifier</a>`}</div>`
+          )}</div>
+          ${actives.length > 1 && actives.some((x) => !x.groupes.length)
+            ? html`<p class="alerte attention">Une date concerne « toute la promo » alors que l'épreuve est passée par plusieurs groupes : cochez le groupe concerné sur cette date, sinon les autres groupes voient le sujet et la correction en avance.</p>`
+            : ''}
+          <div class="actions"><a class="btn contour" href="#/admin/seances/copie/${s.id}">+ Ajouter un groupe</a></div>
+        </section>`
+      : ''}
     <form class="carte pile" id="f-seance">
+      <div class="pile" ${ajoutGroupe ? 'hidden' : ''}>
       <label class="champ"><span>Titre</span><input name="titre" required value="${s.titre}" placeholder="${s.epreuve ? 'CCB n°3 · examen blanc' : 'Cardiologie : syndromes coronariens aigus'}"></label>
       <label class="champ"><span>Matière</span>
         <select name="matiere">
@@ -96,6 +134,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
           <option value="__autre" ${matiereAutre ? 'selected' : ''}>Autre…</option>
         </select></label>
       <label class="champ" data-matiere-autre ${matiereAutre ? '' : 'hidden'}><span>Autre matière</span><input name="matiere_autre" value="${matiereAutre ? s.matiere : ''}" placeholder="Ex. Méthodologie, Lecture critique d’article"></label>
+      </div>
       <div class="grille-3">
         <label class="champ"><span>Date</span><input type="date" name="date" required value="${deb.date}"></label>
         <label class="champ"><span>Début</span><input type="time" name="h_debut" required value="${deb.heure}"></label>
@@ -108,6 +147,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
         </select></label>
       <label class="champ" data-autre ${lieuAutre ? '' : 'hidden'}><span>Autre adresse</span><input name="lieu_autre" value="${lieuAutre ? s.lieu : ''}"></label>
       <label class="champ"><span>Lien Zoom (laisser vide si pas de Zoom)</span><input type="url" name="zoom_url" value="${s.zoom_url || ''}" placeholder="https://zoom.us/j/…"></label>
+      <div class="pile" ${ajoutGroupe ? 'hidden' : ''}>
       <div class="cases">
         <label class="case"><input type="checkbox" name="epreuve" ${s.epreuve ? 'checked' : ''}> Épreuve notée (CCB, examen blanc)</label>
         ${nouvelle ? '' : html`<label class="case"><input type="checkbox" name="annulee" ${s.annulee ? 'checked' : ''}> Séance annulée</label>`}
@@ -118,27 +158,37 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
         <label class="case"><input type="radio" name="categorie" value="coaching" ${categorieDe(s) === 'coaching' ? 'checked' : ''}> ${CATEGORIES.coaching} : idem, dans l'onglet QCM coaching</label>
       </fieldset>
       ${casesPromos('promos', s.promos)}
-      <fieldset class="cases"><legend>Groupes de rotation (aucun coché = toute la promo)</legend>
+      </div>
+      <fieldset class="cases"><legend>${ajoutGroupe ? 'Nouveau groupe' : 'Groupes de rotation (aucun coché = toute la promo)'}</legend>
         ${groupes.length
-          ? groupes.map(
+          ? groupes.filter((g) => !ajoutGroupe || s.promos.includes(g.promo)).map(
               (g) => html`<label class="case case-promo" data-promo-groupe="${g.promo}" style="--c: ${couleurPromo(g.promo)}"><input type="checkbox" name="groupes" value="${g.id}" ${s.groupes.includes(g.id) ? 'checked' : ''}> ${g.promo} · ${g.nom}</label>`
             )
           : html`<span class="aide">Aucun groupe créé (voir Comptes).</span>`}
       </fieldset>
-      <h2 class="titre-section">Replay</h2>
-      <div class="grille-2">
+      ${aPreciser.map(
+        (x) => html`<fieldset class="cases"><legend>Quel groupe a passé l'épreuve le ${dateCourte(x.debut)} ? (elle concerne aujourd'hui toute la promo)</legend>
+          ${groupes.filter((g) => x.promos.includes(g.promo)).map(
+            (g) => html`<label class="case case-promo" style="--c: ${couleurPromo(g.promo)}"><input type="checkbox" name="groupes_${x.id}" value="${g.id}"> ${g.promo} · ${g.nom}</label>`
+          )}
+        </fieldset>`
+      )}
+      ${ajoutGroupe ? '' : html`<h2 class="titre-section">Replay</h2>`}
+      <div class="grille-2" ${ajoutGroupe ? 'hidden' : ''}>
         <label class="champ"><span>Lien de l'enregistrement Zoom</span><input type="url" name="replay_url" value="${s.replay_url || ''}" placeholder="https://zoom.us/rec/share/…"></label>
         <label class="champ"><span>Durée (minutes)</span><input type="number" min="1" name="replay_duree_min" value="${s.replay_duree_min ?? ''}"></label>
       </div>
       <p class="erreur" role="alert" hidden></p>
       <div class="actions">
-        <button class="btn plein" type="submit">Enregistrer</button>
-        ${nouvelle ? '' : html`<a class="btn contour" href="#/admin/seances/copie/${s.id}">Dupliquer pour un autre groupe</a>`}
+        <button class="btn plein" type="submit">${ajoutGroupe ? 'Ajouter ce groupe' : 'Enregistrer'}</button>
+        ${nouvelle || s.epreuve ? '' : html`<a class="btn contour" href="#/admin/seances/copie/${s.id}">Dupliquer pour un autre groupe</a>`}
         ${nouvelle ? '' : html`<button class="btn lien rouge" type="button" data-action="supprimer">Supprimer la ${nom}</button>`}
       </div>
     </form>
 
-    ${nouvelle
+    ${ajoutGroupe
+      ? ''
+      : nouvelle
       ? html`<p class="aide">Enregistrez la séance pour pouvoir y déposer les supports et les diapos de correction.</p>`
       : html`<section class="carte pile">
           <h2 class="titre-section">Supports (PDF)</h2>
@@ -183,14 +233,23 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       const groupesCoches = d.getAll('groupes').filter((gid) => promos.includes(groupes.find((g) => g.id === gid)?.promo));
       // Une épreuve passée par plusieurs groupes doit cibler son groupe : sinon
       // toute la promo verrait le sujet et la correction dès le premier groupe.
-      const serieMultiGroupes = d.has('epreuve') && (copie || s.serie);
+      const serieMultiGroupes = d.has('epreuve') && (copie || s.serie || actives.length > 1);
+      // Groupes des dates « toute la promo » précisés dans le formulaire d'ajout.
+      const precises = aPreciser.map((x) => ({ x, groupes: d.getAll(`groupes_${x.id}`) }));
+      // Un groupe n'a qu'une date par épreuve (sa copie et son rang en dépendent).
+      const autres = actives.filter((x) => x.id !== s.id).map((x) => precises.find((p) => p.x.id === x.id)?.groupes || x.groupes);
+      const doublon = d.has('epreuve') && groupesCoches.find((g) => autres.some((l) => l.includes(g)));
       const probleme = !promos.length
         ? 'Cochez au moins une promo.'
         : finD <= debut
           ? "L'heure de fin doit être après l'heure de début."
           : serieMultiGroupes && !groupesCoches.length
-            ? 'Cette épreuve est passée par plusieurs groupes : cochez le groupe concerné.'
-            : '';
+            ? ajoutGroupe ? 'Cochez le nouveau groupe.' : 'Cette épreuve est passée par plusieurs groupes : cochez le groupe concerné.'
+            : precises.some((p) => !p.groupes.length)
+              ? `Indiquez quel groupe a passé l'épreuve du ${dateCourte(precises.find((p) => !p.groupes.length).x.debut)}`
+              : doublon
+                ? `Le groupe ${groupes.find((g) => g.id === doublon)?.nom} a déjà une date pour cette épreuve.`
+                : '';
       if (probleme) {
         erreur.textContent = probleme;
         erreur.hidden = false;
@@ -223,6 +282,11 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       }
       try {
         const enreg = await app.api.enregistrerSeance(donnees);
+        for (const p of precises) await app.api.enregistrerSeance({ id: p.x.id, groupes: p.groupes });
+        if (ajoutGroupe) {
+          app.message('Groupe ajouté à l’épreuve.');
+          return app.naviguer(`admin/seances/${copie}`);
+        }
         app.message(s.epreuve ? 'Épreuve enregistrée.' : 'Séance enregistrée.');
         app.naviguer(nouvelle ? `admin/seances/${enreg.id}` : retour.slice(2));
       } catch (err) {
