@@ -602,6 +602,17 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .note-progres strong { font: 700 22px var(--titres); }
 .chiffres.petits div { padding: 6px 10px; }
 .chiffres.petits dd { font-size: 13px; }
+/* Rangs en couleur : premier tiers vert, milieu orange, dernier tiers rouge. */
+.chiffres div.classement-haut, .pastille-classement.classement-haut { background: var(--juste-fond); }
+.chiffres div.classement-milieu, .pastille-classement.classement-milieu { background: var(--orange-fond); }
+.chiffres div.classement-bas, .pastille-classement.classement-bas { background: var(--faux-fond); }
+.classement-haut { color: var(--juste); }
+.classement-milieu { color: var(--orange); }
+.classement-bas { color: var(--faux); }
+.classement-haut dt, .classement-milieu dt, .classement-bas dt, .classement-haut .aide, .classement-milieu .aide, .classement-bas .aide { color: inherit; }
+.classement-haut dt, .classement-milieu dt, .classement-bas dt { opacity: 0.8; }
+.pastille-classement { display: inline-block; border-radius: 999px; padding: 1px 8px; font-weight: 600; font-size: 12px; }
+.legende-classement { margin: -2px 0 2px; }
 .liste-matieres { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .liste-matieres li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--bord); }
 .liste-matieres li:first-child { border-top: none; }

@@ -90,6 +90,17 @@ export function noteSur20(totalPoints, nbQuestions) {
 }
 
 // « 14,25 »
+// Couleur d'un rang selon la place dans l'effectif : premier tiers « haut »
+// (vert), tiers du milieu « milieu » (orange), dernier tiers « bas » (rouge).
+// 1er = toujours haut, dernier (effectif > 1) = toujours bas.
+export function niveauRang(rang, effectif) {
+  const r = Number(rang), n = Number(effectif);
+  if (!r || !n) return '';
+  if (n <= 1) return 'haut';
+  const pos = (r - 1) / (n - 1);
+  return pos <= 1 / 3 ? 'haut' : pos < 2 / 3 ? 'milieu' : 'bas';
+}
+
 export function formatNote(n) {
   return Number(n ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 }

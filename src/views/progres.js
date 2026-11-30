@@ -5,7 +5,7 @@
 // Équipe : moyennes de chaque épreuve par promo et par groupe de rotation.
 import { html } from '../lib/html.js';
 import { dateCourte } from '../lib/dates.js';
-import { formatNote, noteSur20, pointsPonderes, coefficient } from '../lib/bareme.js';
+import { formatNote, niveauRang, noteSur20, pointsPonderes, coefficient } from '../lib/bareme.js';
 import { estEquipe } from '../lib/acces.js';
 import { aPlat, qcmLibre, serieDe, CATEGORIES, categorieDe } from '../lib/qcm.js';
 import { enTete, vide } from './commun.js';
@@ -134,12 +134,13 @@ async function progresEtudiant(app, finies, seances) {
                 <div><dt>Ma moyenne</dt><dd>${formatNote(moyenne(notes))}/20</dd></div>
                 <div><dt>Épreuves notées</dt><dd>${notees.length}</dd></div>
                 ${ecarts.length ? html`<div><dt>Écart à la promo</dt><dd class="${moyenne(ecarts) >= 0 ? 'c-ok' : 'c-ko'}">${signe(moyenne(ecarts))} pt</dd></div>` : ''}
-                <div><dt>Meilleur rang</dt><dd>${meilleurRang.r.rang}<span class="aide"> / ${meilleurRang.r.effectif}</span></dd></div>
+                <div class="classement-${niveauRang(meilleurRang.r.rang, meilleurRang.r.effectif)}"><dt>Meilleur rang</dt><dd>${meilleurRang.r.rang}<span class="aide"> / ${meilleurRang.r.effectif}</span></dd></div>
               </dl>
             </section>
 
             <section class="pile-petite">
               <h2 class="titre-section">Mes notes</h2>
+              <p class="aide legende-classement">Rang : <span class="pastille-classement classement-haut">premier tiers</span> <span class="pastille-classement classement-milieu">milieu</span> <span class="pastille-classement classement-bas">dernier tiers</span></p>
               ${[...chrono].reverse().map((x) => {
                 const i = chrono.indexOf(x);
                 const avant = i > 0 ? chrono[i - 1].r.note20 : null;
@@ -152,7 +153,7 @@ async function progresEtudiant(app, finies, seances) {
                   <dl class="chiffres petits">
                     <div><dt>Promo ${p.promo}</dt><dd>${x.promo ? formatNote(x.promo.moyenne) : formatNote(x.r.moyenne)}/20</dd></div>
                     ${x.groupe ? html`<div><dt>${x.groupe.groupe}</dt><dd>${formatNote(x.groupe.moyenne)}/20</dd></div>` : ''}
-                    <div><dt>Rang</dt><dd>${x.r.rang} / ${x.r.effectif}</dd></div>
+                    <div class="classement-${niveauRang(x.r.rang, x.r.effectif)}"><dt>Rang</dt><dd>${x.r.rang} / ${x.r.effectif}</dd></div>
                   </dl>
                 </a>`;
               })}
