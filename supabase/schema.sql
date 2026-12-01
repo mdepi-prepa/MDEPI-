@@ -385,7 +385,7 @@ create table if not exists public.questions (
 -- coefficient : pondération de la question (Théia). statut : « neutralisee »
 -- (tous les candidats ont les points) ou « annulee » (retirée de la note).
 alter table public.questions drop constraint if exists questions_type_check;
-alter table public.questions add constraint questions_type_check check (type in ('QRU','QRM','QRP','QROC'));
+alter table public.questions add constraint questions_type_check check (type in ('QRU','QRM','QRP','QROC','QZONE'));
 alter table public.questions add column if not exists nb_reponses integer check (nb_reponses > 0);
 alter table public.questions add column if not exists coefficient integer not null default 1 check (coefficient > 0);
 alter table public.questions add column if not exists statut text not null default 'normale';
@@ -400,6 +400,14 @@ create table if not exists public.corrections (
   explications jsonb not null default '{}',     -- { "A1": "<p>…</p>" }
   commentaire text not null default ''
 );
+
+-- QZONE (zone à pointer, comme aux EDN) : image sur laquelle l'étudiant
+-- place ses repères (questions.image_zone = « qcm-img:<chemin> »), zones
+-- justes dans la correction (en % de l'image, voir src/lib/zones.js),
+-- nb_reponses = nombre de repères attendus. La réponse de l'étudiant est
+-- gardée dans reponses.texte : « x,y;x,y ».
+alter table public.questions add column if not exists image_zone text;
+alter table public.corrections add column if not exists zones jsonb not null default '[]';
 
 -- Propositions « fatales », comme dans Théia : une indispensable (juste) non
 -- cochée, ou une inacceptable (fausse) cochée, met 0 à la question.
@@ -630,14 +638,74 @@ begin
 end;
 $$;
 
+-- Un repère (x, y en % de l'image) est-il dans la zone ? Même calcul que
+-- dansZone (src/lib/zones.js).
+create or replace function public.dans_zone(px numeric, py numeric, z jsonb)
+returns boolean language plpgsql immutable as $$
+declare pts jsonb; n integer; i integer; j integer; xi numeric; yi numeric; xj numeric; yj numeric; dedans boolean := false;
+begin
+  if z->>'forme' = 'rect' then
+    return px >= (z->>'x')::numeric and px <= (z->>'x')::numeric + (z->>'l')::numeric
+       and py >= (z->>'y')::numeric and py <= (z->>'y')::numeric + (z->>'h')::numeric;
+  elsif z->>'forme' = 'ellipse' then
+    if not ((z->>'rx')::numeric > 0 and (z->>'ry')::numeric > 0) then return false; end if;
+    return ((px - (z->>'cx')::numeric) / (z->>'rx')::numeric) ^ 2 + ((py - (z->>'cy')::numeric) / (z->>'ry')::numeric) ^ 2 <= 1;
+  elsif z->>'forme' = 'poly' then
+    pts := z->'points';
+    n := coalesce(jsonb_array_length(pts), 0);
+    if n < 3 then return false; end if;
+    j := n - 1;
+    for i in 0 .. n - 1 loop
+      xi := (pts->i->>0)::numeric; yi := (pts->i->>1)::numeric;
+      xj := (pts->j->>0)::numeric; yj := (pts->j->>1)::numeric;
+      if (yi > py) <> (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi then dedans := not dedans; end if;
+      j := i;
+    end loop;
+    return dedans;
+  end if;
+  return false;
+end;
+$$;
+
+-- Points d'une QZONE, de 0 à 1 : zones touchées ÷ repères attendus ; chaque
+-- repère ne compte que pour une zone (la première pas encore touchée, dans
+-- l'ordre), chaque zone qu'une fois ; aucun repère ou trop de repères = 0.
+-- Même calcul que pointsZone (src/lib/zones.js).
+create or replace function public.points_zone(p_texte text, p_zones jsonb, p_nb integer)
+returns numeric language plpgsql immutable as $$
+declare reperes text[]; r text; xy text[]; n integer; nz integer; k integer; touchees integer := 0; prises boolean[];
+begin
+  nz := coalesce(jsonb_array_length(p_zones), 0);
+  n := coalesce(p_nb, nullif(nz, 0), 1);
+  if coalesce(p_texte, '') = '' or nz = 0 then return 0; end if;
+  reperes := string_to_array(p_texte, ';');
+  if cardinality(reperes) > n then return 0; end if;
+  prises := array_fill(false, array[nz]);
+  foreach r in array reperes loop
+    xy := string_to_array(r, ',');
+    if cardinality(xy) <> 2 or xy[1] !~ '^\d+(\.\d+)?$' or xy[2] !~ '^\d+(\.\d+)?$' then continue; end if;
+    for k in 0 .. nz - 1 loop
+      if not prises[k + 1] and public.dans_zone(xy[1]::numeric, xy[2]::numeric, p_zones->k) then
+        prises[k + 1] := true;
+        touchees := touchees + 1;
+        exit;
+      end if;
+    end loop;
+  end loop;
+  return least(1, touchees::numeric / n);
+end;
+$$;
+
 drop function if exists public.points(text, jsonb, text[], text[], text[], text, text[]);
 drop function if exists public.points(text, jsonb, text[], text[], text[], text, text[], text[], text[]);
+drop function if exists public.points(text, jsonb, text[], text[], text[], text, text[], text[], text[], text[], integer);
 create or replace function public.points(p_type text, p_propositions jsonb, p_bonnes text[], p_qroc text[], p_choix text[], p_texte text,
                                          p_refus text[] default '{}', p_indispensables text[] default '{}', p_inacceptables text[] default '{}',
-                                         p_partielles text[] default '{}', p_nb integer default null)
+                                         p_partielles text[] default '{}', p_nb integer default null, p_zones jsonb default '[]')
 returns numeric language plpgsql immutable as $$
 declare d integer; n integer;
 begin
+  if p_type = 'QZONE' then return public.points_zone(p_texte, p_zones, p_nb); end if;
   if p_type = 'QROC' then
     return case public.qroc_etat(p_texte, p_qroc, p_refus, p_partielles)
       when 'exact' then 1 when 'approche' then 1 when 'partielle' then 0.5 else 0 end;
@@ -669,7 +737,7 @@ language sql stable security definer set search_path = public as $$
              when 'annulee' then 0
              when 'neutralisee' then q.coefficient
              else q.coefficient * public.points(q.type, q.propositions, k.bonnes, k.reponses_qroc, r.choix, r.texte, k.refusees_qroc,
-                                                k.indispensables, k.inacceptables, k.partielles_qroc, q.nb_reponses) end as pts,
+                                                k.indispensables, k.inacceptables, k.partielles_qroc, q.nb_reponses, k.zones) end as pts,
            case when q.statut = 'annulee' then 0 else q.coefficient end as coef
     from c join public.questions q on q.serie_id = c.serie
     join public.corrections k on k.question_id = q.id
@@ -759,6 +827,16 @@ begin
   v_choix := array(select distinct x from unnest(coalesce(p_choix, '{}')) x order by x);
   if q.type = 'QRP' and cardinality(v_choix) > coalesce(q.nb_reponses, 99) then
     raise exception 'Trop de cases cochées : % réponses attendues', q.nb_reponses;
+  end if;
+  -- QZONE : repères « x,y;x,y » (en % de l'image, 0 à 100), pas plus que de repères attendus.
+  if q.type = 'QZONE' and coalesce(p_texte, '') <> '' then
+    if p_texte !~ '^\d{1,3}(\.\d)?,\d{1,3}(\.\d)?(;\d{1,3}(\.\d)?,\d{1,3}(\.\d)?)*$'
+       or exists (select 1 from unnest(string_to_array(replace(p_texte, ';', ','), ',')) v where v::numeric > 100) then
+      raise exception 'Repères invalides';
+    end if;
+    if cardinality(string_to_array(p_texte, ';')) > coalesce(q.nb_reponses, 1) then
+      raise exception 'Trop de repères : % attendu(s)', coalesce(q.nb_reponses, 1);
+    end if;
   end if;
   select validee into deja from public.reponses where copie_id = c.id and question_id = q.id;
   if deja then raise exception 'Question déjà validée'; end if;

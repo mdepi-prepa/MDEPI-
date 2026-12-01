@@ -11,11 +11,14 @@
 //          correction automatique tolérante de qroc.js (fautes de frappe,
 //          ordre des mots, synonymes…), sauf si l'équipe l'a refusée ;
 //          0,5 pt si l'équipe l'a jugée « acceptable » (demi-point)
+//   QZONE : zone(s) à pointer sur une image : zones touchées ÷ zones
+//          attendues (voir zones.js) ; aucun repère = 0
 // Chaque question a un coefficient (pondération Théia, 1 par défaut). Une
 // question neutralisée rapporte tous ses points à tout le monde ; une
 // question annulée est retirée de la note (comme Théia).
 
 import { corrigerQroc } from './qroc.js';
+import { pointsZone, nbZonesAttendues } from './zones.js';
 
 export function normaliser(t) {
   return String(t ?? '')
@@ -33,7 +36,7 @@ export function discordances(propositions, bonnes, choix) {
 }
 
 // Nombre de réponses attendues d'une QRP (n).
-export const nbAttendues = (question, correction) => question.nb_reponses || (correction?.bonnes || []).length || 1;
+export const nbAttendues = (question, correction) => question.type === 'QZONE' ? nbZonesAttendues(question, correction) : question.nb_reponses || (correction?.bonnes || []).length || 1;
 
 // Points d'une question, de 0 à 1 (avant coefficient).
 export function points(question, correction, reponse) {
@@ -41,6 +44,7 @@ export function points(question, correction, reponse) {
   // Chaque case ne compte qu'une fois.
   const choix = [...new Set(reponse?.choix || [])];
   if (question.type === 'QROC') return pointsQroc(reponse?.texte, correction);
+  if (question.type === 'QZONE') return pointsZone(reponse?.texte, correction, question);
   if (!choix.length) return 0;
   if (fatale(correction, choix)) return 0;
   if (question.type === 'QRP') {

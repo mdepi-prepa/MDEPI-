@@ -8,6 +8,10 @@
 // parsePackage(files) : files = { chemin: texte | Blob }
 // → { questions, versions, msgs: [{k: 'i'|'w'|'e', m}], images: { chemin: Blob } }
 // Les images sont remplacées dans le HTML par « qcm-img:<chemin> ».
+// Zones à pointer (QZONE) : hotspotInteraction (zones justes = hotspotChoice
+// de la bonne réponse) et selectPointInteraction (zones = areaMapping), voir zones.js.
+
+import { zoneDepuisQti } from './zones.js';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -73,7 +77,7 @@ function parseItem12(item,ctx){
   q.type=/multiple/i.test(lid.getAttribute('rcardinality')||'')?'QRM':'QRU';
   q.propositions=all(lid,'response_label').map(l=>({id:l.getAttribute('ident'),texte:clean(l,ctx),correcte:good.has(l.getAttribute('ident'))}));
  }else if(str){q.type='QROC';q.reponses=[...good]}
- else if(pres&&one(pres,'response_xy')){q.type='QZONE'}
+ else if(pres&&one(pres,'response_xy')){q.type='QZONE';q.zoneErreur='format QTI 1.2 non pris en charge'}
  else q.type='inconnu';
  q.correction=all(item,'itemfeedback').map(f=>clean(f,ctx)).join(' ');
  return q;
@@ -82,14 +86,15 @@ function parseItem2(root,ctx,ver){
  const v3=ver==='3.0',P=v3?'qti-':'',A=n=>v3?n.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()):n;
  const q={id:root.getAttribute('identifier')||'',titre:root.getAttribute('title')||'',version:ver,propositions:[],reponses:[],correction:'',meta:{}};
  const decl={};
- for(const d of all(root,v3?'qti-response-declaration':'responseDeclaration'))decl[d.getAttribute('identifier')]={card:d.getAttribute('cardinality'),vals:all(d,v3?'qti-value':'value').filter(v=>v.parentElement.localName===P+'correctResponse'||v.parentElement.localName==='qti-correct-response').map(txt),keys:all(d,v3?'qti-map-entry':'mapEntry').map(e=>e.getAttribute(A('mapKey')))};
+ for(const d of all(root,v3?'qti-response-declaration':'responseDeclaration'))decl[d.getAttribute('identifier')]={card:d.getAttribute('cardinality'),vals:all(d,v3?'qti-value':'value').filter(v=>v.parentElement.localName===P+'correctResponse'||v.parentElement.localName==='qti-correct-response').map(txt),keys:all(d,v3?'qti-map-entry':'mapEntry').map(e=>e.getAttribute(A('mapKey'))),pos:all(d,v3?'qti-map-entry':'mapEntry').filter(e=>parseFloat(e.getAttribute(A('mappedValue')))>0).map(e=>e.getAttribute(A('mapKey'))),areas:all(d,v3?'qti-area-map-entry':'areaMapEntry').map(e=>({shape:e.getAttribute('shape'),coords:e.getAttribute('coords'),val:parseFloat(e.getAttribute(A('mappedValue')))}))};
  const body=one(root,v3?'qti-item-body':'itemBody');
  if(!body){q.type='inconnu';ctx.warn(`${q.id} : pas de corps de question`);return q}
  const I=n=>P+(v3?A(n):n);
  const choice=one(body,I('choiceInteraction')),text=one(body,I('textEntryInteraction'))||one(body,I('extendedTextInteraction'));
- const unsupported=['hotspotInteraction','selectPointInteraction','graphicOrderInteraction','graphicAssociateInteraction','matchInteraction','associateInteraction','gapMatchInteraction','orderInteraction','inlineChoiceInteraction','sliderInteraction'].find(n=>one(body,I(n)));
+ const zoneI=one(body,I('hotspotInteraction'))||one(body,I('selectPointInteraction'));
+ const unsupported=['graphicOrderInteraction','graphicAssociateInteraction','matchInteraction','associateInteraction','gapMatchInteraction','orderInteraction','inlineChoiceInteraction','sliderInteraction'].find(n=>one(body,I(n)));
  const stem=body.cloneNode(true);
- for(const n of ['choiceInteraction','textEntryInteraction','extendedTextInteraction'])for(const e of all(stem,I(n))){if(n==='choiceInteraction'){const pr=one(e,I('prompt'));if(pr)e.parentNode.insertBefore(pr,e)}e.remove()}
+ for(const n of ['choiceInteraction','textEntryInteraction','extendedTextInteraction','hotspotInteraction','selectPointInteraction'])for(const e of all(stem,I(n))){if(n!=='textEntryInteraction'&&n!=='extendedTextInteraction'){const pr=one(e,I('prompt'));if(pr)e.parentNode.insertBefore(pr,e)}e.remove()}
  if(choice){
   const rid=choice.getAttribute(A('responseIdentifier'));let d=decl[rid];
   if(!d){const ks=Object.keys(decl);if(ks.length===1){d=decl[ks[0]];ctx.note('rid',`L'identifiant de réponse de l'interaction ne correspond pas à la déclaration (${ks[0]}) : rattaché automatiquement`)}else d={vals:[]}}
@@ -102,7 +107,20 @@ function parseItem2(root,ctx,ver){
  }else if(text){
   const d=decl[text.getAttribute(A('responseIdentifier'))]||Object.values(decl)[0]||{vals:[],keys:[]};
   q.type='QROC';q.reponses=[...new Set([...d.vals,...d.keys.filter(Boolean)])];
- }else if(unsupported){q.type=/hotspot|selectPoint|graphic/.test(unsupported)?'QZONE':/match|associate|gapMatch/.test(unsupported)?'Association':'autre';q.nonSupporte=unsupported}
+ }else if(zoneI){
+  q.type='QZONE';
+  const d=decl[zoneI.getAttribute(A('responseIdentifier'))]||(Object.keys(decl).length===1?Object.values(decl)[0]:null)||{vals:[],keys:[],pos:[],areas:[]};
+  const media=one(zoneI,'object')||one(zoneI,'img')||one(zoneI,'qti-object');
+  const src=media&&(media.getAttribute('data')||media.getAttribute('src'));
+  const formes=zoneI.localName.toLowerCase().includes('hotspot')
+   ?all(zoneI,I('hotspotChoice')).filter(c=>d.vals.includes(c.getAttribute('identifier'))||d.pos.includes(c.getAttribute('identifier'))).map(c=>({forme:c.getAttribute('shape'),coords:c.getAttribute('coords'),id:c.getAttribute('identifier')}))
+   :d.areas.filter(a=>a.val>0).map((a,i)=>({forme:a.shape,coords:a.coords,id:'Z'+(i+1)}));
+  /* selectPoint sans areaMapping : petit cercle autour de chaque point juste */
+  if(!formes.length&&d.vals.length)d.vals.forEach((v,i)=>formes.push({forme:'circle',coords:v.trim().split(/\s+/).join(',')+',r',id:'Z'+(i+1),autour:true}));
+  const max=parseInt(zoneI.getAttribute(A('maxChoices'))||'0',10);
+  q.zone={src,l:parseFloat(media?.getAttribute('width'))||null,h:parseFloat(media?.getAttribute('height'))||null,formes,nb:max>0?max:null,image:src?imgTag(src,'',ctx).match(/src="([^"]*)"/)?.[1]||null:null};
+  if(!src)q.zoneErreur='pas d\'image';else if(!q.zone.image)q.zoneErreur='image introuvable';else if(!formes.length)q.zoneErreur='aucune zone juste déclarée';
+ }else if(unsupported){q.type=/graphic/.test(unsupported)?'QZONE':/match|associate|gapMatch/.test(unsupported)?'Association':'autre';q.nonSupporte=unsupported}
  else q.type='inconnu';
  if(unsupported&&(choice||text))ctx.warn(`${q.id} : contient aussi ${unsupported}, ignoré`);
  if(!q.nonSupporte)q.enonce=clean(stem,ctx);
@@ -122,6 +140,21 @@ function detect(doc){
  if(n.startsWith('qti-'))return '3.0';
  if(n==='assessmentItem'||n==='assessmentTest'||n==='testPart'||n==='assessmentSection')return /v2p2/.test(ns)?'2.2':/v2p0/.test(ns)?'2.0':'2.1';
  if(n==='manifest')return 'manifeste';
+ return null;
+}
+/* Largeur et hauteur d'une image (SVG : attributs ou viewBox ; autres : décodage par le navigateur). */
+async function dimensionsImage(blob){
+ if(!blob)return null;
+ try{
+  const debut=await blob.slice(0,4096).text();
+  if(/<svg/i.test(debut)){
+   const t=await blob.text();const svg=new DOMParser().parseFromString(t,'image/svg+xml').documentElement;
+   const vb=(svg.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);
+   const l=parseFloat(svg.getAttribute('width'))||vb[2],h=parseFloat(svg.getAttribute('height'))||vb[3];
+   return l>0&&h>0?{l,h}:null;
+  }
+  if(typeof createImageBitmap==='function'){const b=await createImageBitmap(blob);const r={l:b.width,h:b.height};b.close?.();return r}
+ }catch{/* image illisible */}
  return null;
 }
 /* files : {chemin: texte | Blob}. Renvoie {questions, versions, messages} */
@@ -161,6 +194,16 @@ export async function parsePackage(files){
    for(const r of refs){const h=joinPath(path,r.getAttribute('href'));if(!entries.includes(h)&&files[h]!==undefined)entries.push(h)}
   }else{questions.push(parseItem2(doc.documentElement,ctx,ver));if(ctx.escaped)escaped=true}
  }
+ /* zones à pointer : coordonnées en pixels → % de l'image (taille lue dans le fichier si besoin) */
+ for(const q of questions){
+  if(q.type!=='QZONE'||!q.zone||q.zoneErreur)continue;
+  let {l,h}=q.zone;
+  if(!(l>0&&h>0)){const dim=await dimensionsImage(images[q.zone.image.replace(/^qcm-img:/,'')]);if(dim){l=dim.l;h=dim.h}}
+  if(!(l>0&&h>0)){q.zoneErreur='taille de l\'image inconnue';continue}
+  q.zones=q.zone.formes.map(f=>zoneDepuisQti(f.forme,f.autour?f.coords.replace(/r$/,String(Math.round(Math.min(l,h)*0.05))):f.coords,l,h,f.id)).filter(Boolean);
+  if(q.zones.length!==q.zone.formes.length)warn(`${sid(q.id)} : ${q.zone.formes.length-q.zones.length} zone(s) de forme non reconnue ignorée(s)`);
+  if(!q.zones.length)q.zoneErreur='aucune zone lisible';
+ }
  /* dossiers progressifs : ordre et énoncé commun pris dans le fichier pool / test */
  const ranges=[];
  for(const t of tests){
@@ -183,12 +226,13 @@ export async function parsePackage(files){
  for(const k in notes){const n=notes[k];msgs.push({k:k==='nofb'?'w':'i',m:n.items.size?`${n.head} : ${[...n.items].join(', ')}`:n.head})}
  for(const q of questions)for(const p of q.propositions){const t=p.texte.replace(/<[^>]+>/g,'').trim();if(t&&!/[.!?»)%\d]$/.test(t)&&/\s\S{1,6}$/.test(t)&&t.length<40&&q.propositions.filter(o=>/[.!?]$/.test(o.texte.replace(/<[^>]+>/g,'').trim())).length>=3)warn(`${sid(q.id)} : proposition qui semble coupée, « ${t} »`)}
  for(const q of questions){
-  if(q.type==='QZONE'||q.type==='Association')warn(`${q.id||'?'} : ${q.type}, non importée dans cette version`);
+  if(q.type==='QZONE'&&q.zoneErreur)warn(`${q.id||'?'} : zone à pointer non importée (${q.zoneErreur})`);
+  else if(q.type==='Association')warn(`${q.id||'?'} : ${q.type}, non importée dans cette version`);
   else if(q.type==='inconnu'||q.type==='autre')warn(`${q.id||'?'} : type de question non reconnu`);
   else if((q.type==='QRU'||q.type==='QRM')&&!q.propositions.some(p=>p.correcte))warn(`${q.id} : aucune proposition marquée juste`);
   else if(q.type==='QRU'&&q.propositions.filter(p=>p.correcte).length>1)warn(`${q.id} : QRU avec plusieurs bonnes réponses`);
  }
- const ok=questions.filter(q=>['QRU','QRM','QRP','QROC'].includes(q.type)).length;
+ const ok=questions.filter(q=>['QRU','QRM','QRP','QROC'].includes(q.type)||(q.type==='QZONE'&&!q.zoneErreur)).length;
  if(questions.length)msgs.unshift({k:ok===questions.length?'i':'w',m:`${ok} question${ok>1?'s':''} importable${ok>1?'s':''} sur ${questions.length}`});
  return {questions,versions:[...versions],msgs,images};
 }
@@ -219,7 +263,7 @@ export function versDossiers(questions) {
   const dossiers = [];
   const parTitre = new Map();
   for (const q of questions) {
-    if (!['QRU', 'QRM', 'QROC'].includes(q.type)) continue;
+    if (!['QRU', 'QRM', 'QROC', 'QZONE'].includes(q.type) || q.zoneErreur) continue;
     const titre = q.dossier?.titre || 'Questions isolées';
     let d = parTitre.get(titre);
     if (!d) {
@@ -235,13 +279,15 @@ export function versDossiers(questions) {
     d.questions.push({
       qti_id: q.id,
       type,
-      nb_reponses: qrp ? q.maxChoix : null,
+      nb_reponses: qrp ? q.maxChoix : type === 'QZONE' ? Math.min(q.zone.nb || q.zones.length, q.zones.length) : null,
+      image_zone: type === 'QZONE' ? q.zone.image : null,
       coefficient: Math.max(1, Math.round(q.coefficient || 1)),
       enonce: q.enonce || '',
       propositions: q.propositions.map((p) => ({ id: p.id, texte: p.texte })),
       correction: {
         bonnes: q.propositions.filter((p) => p.correcte).map((p) => p.id),
         reponses_qroc: q.reponses || [],
+        zones: type === 'QZONE' ? q.zones : [],
         explications: Object.fromEntries(q.propositions.filter((p) => p.explication).map((p) => [p.id, p.explication])),
         commentaire: q.correction || '',
       },

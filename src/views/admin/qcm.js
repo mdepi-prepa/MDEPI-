@@ -76,7 +76,7 @@ export async function vueAdminQcm(app, { id }) {
 
     <section class="carte pile">
       <h2 class="titre-section">Saisir les questions à la main</h2>
-      <p class="aide">Créez les DP, KFP et questions isolées, puis chaque question (QRU, QRM, QRP, QROC) avec sa correction. Chaque question est enregistrée une à une : vous pouvez reprendre plus tard. Sert aussi à corriger une question importée.</p>
+      <p class="aide">Créez les DP, KFP et questions isolées, puis chaque question (QRU, QRM, QRP, QROC, zone à pointer) avec sa correction. Chaque question est enregistrée une à une : vous pouvez reprendre plus tard. Sert aussi à corriger une question importée.</p>
       <div class="actions"><a class="btn ${nbQ ? 'contour' : 'plein'}" href="#/admin/epreuves/${id}/saisie">${nbQ ? 'Modifier ou compléter les questions' : 'Saisir le QCM à la main'}</a></div>
     </section>
 

@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
+import { pointsZone, ecrireReperes } from '../src/lib/zones.js';
 
 const SUPABASE_MOCK = `
 create role authenticated nologin;
@@ -448,6 +449,56 @@ describe('QCM des épreuves', () => {
     // Une case envoyée deux fois (sans passer par l'app) n'est gardée qu'une fois.
     await en(ids.camille, `select enregistrer_reponse($1, $2, '{A,A}', '', false)`, [q.e, x.id]);
     expect((await en(ids.camille, 'select choix from reponses where question_id = $1', [x.id]))[0].choix).toEqual(['A']);
+    await db.query(`delete from reponses where question_id = $1`, [x.id]);
+    await db.query(`delete from questions where id = $1`, [x.id]);
+    await db.query(`update copies set rendue_le = now() where user_id = $1`, [ids.camille]);
+    await db.query(`update seances set fin = now() - interval '3 minutes' where id = $1`, [q.e]);
+  });
+  it('QZONE : même barème en SQL que dans l’app (zones touchées ÷ attendues)', async () => {
+    const zones = [
+      { id: 'R', forme: 'rect', x: 10, y: 10, l: 20, h: 10 },
+      { id: 'E', forme: 'ellipse', cx: 70, cy: 30, rx: 10, ry: 5 },
+      { id: 'P', forme: 'poly', points: [[40, 60], [60, 60], [50, 90]] },
+    ];
+    const sql = async (texte, nb, zs = zones) =>
+      Number((await db.query(`select points('QZONE', '[]', '{}', '{}', '{}', $1, '{}', '{}', '{}', '{}', $2, $3::jsonb) as p`, [texte, nb, JSON.stringify(zs)])).rows[0].p);
+    // Tirage de repères au hasard (graine fixe) : SQL et JS donnent les mêmes points.
+    let g = 7;
+    const alea = () => ((g = (g * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 60; k++) {
+      const nb = 1 + (k % 3);
+      const reperes = Array.from({ length: 1 + (k % 4) }, () => [Math.round(alea() * 1000) / 10, Math.round(alea() * 1000) / 10]);
+      if (k % 5 === 0) reperes[0] = [50, 70]; // dans le triangle
+      if (k % 7 === 0) reperes[reperes.length - 1] = [15, 15]; // dans le rectangle
+      const texte = ecrireReperes(reperes);
+      expect((await sql(texte, nb)).toFixed(4)).toBe(pointsZone(texte, { zones }, { nb_reponses: nb }).toFixed(4));
+    }
+    expect(await sql('15,15;70,30;50,70', 3)).toBe(1);
+    expect((await sql('15,15;70,30', 3)).toFixed(4)).toBe('0.6667');
+    expect(await sql('15,15;16,16', 2)).toBe(0.5); // une zone ne compte qu'une fois
+    expect(await sql('15,15;70,30', 1)).toBe(0); // trop de repères
+    expect(await sql('70,30', 1)).toBe(1); // 1 zone à trouver parmi 3
+    expect(await sql('', 1)).toBe(0);
+    expect(await sql('90,90', 1)).toBe(0);
+    expect(await sql('15,15', null, [])).toBe(0);
+  });
+  it('QZONE : l’étudiant pose ses repères ; repères invalides ou en trop refusés ; note de la copie', async () => {
+    const [d] = await en(ids.prof, `select id from dossiers where serie_id = $1`, [q.e]);
+    await db.query(`update seances set fin = now() + interval '1 hour' where id = $1`, [q.e]);
+    const [x] = await en(ids.prof, `insert into questions (serie_id, dossier_id, qti_id, ordre, type, nb_reponses, image_zone) values ($1, $2, 'QZ', 0, 'QZONE', 2, 'qcm-img:qcm/x/radio.png') returning id`, [q.e, d.id]);
+    await en(ids.prof, `insert into corrections (question_id, zones) values ($1, $2::jsonb)`, [x.id, JSON.stringify([{ id: 'A', forme: 'rect', x: 0, y: 0, l: 50, h: 50 }, { id: 'B', forme: 'ellipse', cx: 75, cy: 75, rx: 10, ry: 10 }])]);
+    expect(await en(ids.camille, 'select zones from corrections where question_id = $1', [x.id])).toEqual([]);
+    await db.query(`update copies set rendue_le = null where user_id = $1`, [ids.camille]);
+    const avant = Number((await db.query(`select n.points from copies c cross join lateral note_copie(c.id) n where c.user_id = $1 and c.seance_id = $2`, [ids.camille, q.e])).rows[0].points);
+    for (const faux of ['10,10;20,20;30,30', '101,5', 'a,b', '10;20', '10,10,10', '<script>'])
+      await expect(en(ids.camille, `select enregistrer_reponse($1, $2, '{}', $3, false)`, [q.e, x.id, faux])).rejects.toThrow(/Trop de repères|invalides/);
+    await expect(en(ids.camille, `select enregistrer_reponse($1, $2, '{A}', '10,10', false)`, [q.e, x.id])).rejects.toThrow(/inconnue/);
+    await en(ids.camille, `select enregistrer_reponse($1, $2, '{}', '10,10;75.5,80', false)`, [q.e, x.id]);
+    let apres = Number((await db.query(`select n.points from copies c cross join lateral note_copie(c.id) n where c.user_id = $1 and c.seance_id = $2`, [ids.camille, q.e])).rows[0].points);
+    expect(apres - avant).toBe(1);
+    await en(ids.camille, `select enregistrer_reponse($1, $2, '{}', '10,10;95,95', false)`, [q.e, x.id]);
+    apres = Number((await db.query(`select n.points from copies c cross join lateral note_copie(c.id) n where c.user_id = $1 and c.seance_id = $2`, [ids.camille, q.e])).rows[0].points);
+    expect(apres - avant).toBe(0.5);
     await db.query(`delete from reponses where question_id = $1`, [x.id]);
     await db.query(`delete from questions where id = $1`, [x.id]);
     await db.query(`update copies set rendue_le = now() where user_id = $1`, [ids.camille]);

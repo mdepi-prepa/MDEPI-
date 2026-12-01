@@ -9,7 +9,8 @@ import { html, brut } from '../lib/html.js';
 import { icones } from '../lib/icones.js';
 import { dateCourte } from '../lib/dates.js';
 import { pointsPonderes, coefficient, formatNote, noteSur20 } from '../lib/bareme.js';
-import { serieDe, aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES, noterCopie, CATEGORIES, categorieDe } from '../lib/qcm.js';
+import { serieDe, aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES, noterCopie, CATEGORIES, categorieDe, reponseEnTexte } from '../lib/qcm.js';
+import { pointage, pointageLu, activerPointage } from './zone-rendu.js';
 import { ancrerQuestion, enTete, stylePromo } from './commun.js';
 import { questionCorrigee, sommaireCopie, resumeParDossier } from './qcm-rendu.js';
 import { erreurReseau } from '../lib/envoi.js';
@@ -195,6 +196,7 @@ export async function vueRejouer(app, { id }) {
   function monter(el) {
     envoyerScoresEnAttente(app);
     const zone = el.querySelector('[data-zone]');
+    activerPointage(el, (m, t) => app.message(m, t));
     let questions = [];
     let i = 0;
     let reponses = {};
@@ -211,7 +213,7 @@ export async function vueRejouer(app, { id }) {
     // sans limite de temps.
     let courant = 0;
     const repE = (q) => reponses[q.id] || { question_id: q.id, choix: [], texte: '', validee: false };
-    const aRepondu = (q) => (q.type === 'QROC' ? !!repE(q).texte?.trim() : repE(q).choix?.length > 0);
+    const aRepondu = (q) => (reponseEnTexte(q) ? !!repE(q).texte?.trim() : repE(q).choix?.length > 0);
     const accessible = (k) => {
       const q = questions[k];
       const prec = questions[k - 1];
@@ -275,7 +277,9 @@ export async function vueRejouer(app, { id }) {
               return html`<article class="q-precedente">
                 <header class="q-bandeau"><span>Question ${x.num}</span><span>${rx.validee ? 'Validée' : LIBELLES_TYPES[x.type]}</span></header>
                 <div class="q-enonce">${brut(htmlQcm(x.enonce))}</div>
-                ${x.type === 'QROC'
+                ${x.type === 'QZONE'
+                  ? pointageLu(x, rx)
+                  : x.type === 'QROC'
                   ? html`<p class="q-reponse-qroc"><span class="aide">Votre réponse : </span>${rx.texte || '(sans réponse)'}</p>`
                   : html`<fieldset class="propositions" disabled><legend class="sr">Propositions</legend>${x.propositions.map(
                       (p, k) => html`<label class="prop">
@@ -293,7 +297,9 @@ export async function vueRejouer(app, { id }) {
         <header class="q-bandeau"><span>Question ${q.num}</span><span>${LIBELLES_TYPES[q.type]}</span></header>
         <div class="q-enonce">${brut(htmlQcm(q.enonce))}</div>
         ${q.type === 'QRP' ? html`<p class="alerte">${q.nb_reponses} réponse${q.nb_reponses > 1 ? 's' : ''} attendue${q.nb_reponses > 1 ? 's' : ''} : vous ne pouvez pas cocher plus de ${q.nb_reponses} case${q.nb_reponses > 1 ? 's' : ''}.</p>` : ''}
-        ${q.type === 'QROC'
+        ${q.type === 'QZONE'
+          ? pointage(q, r, fige)
+          : q.type === 'QROC'
           ? html`<label class="champ"><span>Votre réponse</span><input class="qroc" data-qroc maxlength="500" autocomplete="off" value="${r.texte || ''}" ${fige ? 'disabled' : ''}></label>`
           : html`<fieldset class="propositions" ${fige ? 'disabled' : ''}><legend class="sr">Propositions</legend>${q.propositions.map(
               (p, k) => html`<label class="prop">
@@ -409,7 +415,9 @@ export async function vueRejouer(app, { id }) {
           <header class="q-bandeau"><span>Question ${q.num}</span><span>${LIBELLES_TYPES[q.type]}</span></header>
           <div class="q-enonce">${brut(htmlQcm(q.enonce))}</div>
           ${q.type === 'QRP' ? html`<p class="alerte">${q.nb_reponses} réponses attendues : pas plus de ${q.nb_reponses} cases.</p>` : ''}
-          ${q.type === 'QROC'
+          ${q.type === 'QZONE'
+            ? pointage(q, r)
+            : q.type === 'QROC'
             ? html`<label class="champ"><span>Votre réponse</span><input class="qroc" data-qroc maxlength="500" autocomplete="off" value="${r.texte}"></label>`
             : html`<fieldset class="propositions"><legend class="sr">Propositions</legend>${q.propositions.map(
                 (p, k) => html`<label class="prop"><input type="${q.type === 'QRU' ? 'radio' : 'checkbox'}" name="p" value="${p.id}" ${r.choix.includes(p.id) ? 'checked' : ''}>

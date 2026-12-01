@@ -180,7 +180,7 @@ export function creerBackendSupabase(url, cleAnon) {
         );
         const qs = verifier(
           await sb.from('questions').insert(
-            d.questions.map((q, qi) => ({ serie_id: serie, dossier_id: enreg.id, qti_id: q.qti_id, ordre: di * 1000 + qi, type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1 }))
+            d.questions.map((q, qi) => ({ serie_id: serie, dossier_id: enreg.id, qti_id: q.qti_id, ordre: di * 1000 + qi, type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1, image_zone: q.image_zone || null }))
           ).select('id, qti_id')
         );
         verifier(
@@ -215,7 +215,7 @@ export function creerBackendSupabase(url, cleAnon) {
     },
     // Crée (questionId vide) ou met à jour une question et sa correction.
     async enregistrerQuestionSaisie(seanceId, dossierId, questionId, q, correction) {
-      const champs = { type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1 };
+      const champs = { type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1, image_zone: q.image_zone || null };
       if (questionId) {
         verifier(await sb.from('questions').update(champs).eq('id', questionId));
         verifier(await sb.from('corrections').upsert({ question_id: questionId, ...correction }));

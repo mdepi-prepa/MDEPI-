@@ -1,6 +1,6 @@
 // Back-office : saisie manuelle d'un QCM, question par question.
 // Chaque dossier est un DP, un KFP ou un groupe de questions isolées ; chaque
-// question (QRU, QRM, QRP, QROC) est enregistrée dès que l'on clique sur
+// question (QRU, QRM, QRP, QROC, QZONE) est enregistrée dès que l'on clique sur
 // « Enregistrer », avec sa correction (cases justes, indispensables,
 // inacceptables, coefficient, images, commentaire). On peut s'arrêter et
 // reprendre plus tard : tout ce qui est enregistré est gardé.
@@ -9,6 +9,7 @@ import { MATIERES } from '../../lib/matieres.js';
 import { aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES } from '../../lib/qcm.js';
 import { heure } from '../../lib/dates.js';
 import { enteteAdmin } from './index.js';
+import { editeurZones, monterEditeurZones } from '../zone-rendu.js';
 
 const FORMATS = {
   DP: { nom: 'DP', libelle: 'Dossier progressif (DP)', type: 'QRM' },
@@ -115,6 +116,7 @@ export async function vueAdminSaisie(app, { id }) {
     const quitterSiPossible = () => !modifie || confirm('La question en cours n’est pas enregistrée. La quitter quand même ?');
 
     // ---------- Éditeur de question ----------
+    let editeurZ = null;
     function ouvrir(dossierId, q) {
       const d = qcm.find((x) => x.id === dossierId);
       const c = (q && corrections[q.id]) || {};
@@ -129,7 +131,7 @@ export async function vueAdminSaisie(app, { id }) {
             explication: htmlVersTexte((c.explications || {})[p.id] || '').texte,
           }))
         : 'ABCDE'.split('').map((l) => ({ id: l, texte: '', etat: 'fausse', explication: '' }));
-      ouverte = { dossierId, q, images: [...images] };
+      ouverte = { dossierId, q, images: [...images], zones: { image: q?.image_zone || '', zones: structuredClone(c.zones || []) } };
       modifie = false;
       const toutes = aPlat(qcm);
       const num = q ? toutes.findIndex((x) => x.id === q.id) + 1 : null;
@@ -156,6 +158,15 @@ export async function vueAdminSaisie(app, { id }) {
             <button type="button" class="btn contour petit" data-ajouter-prop>+ Ajouter une proposition</button>
           </fieldset>
 
+          <fieldset class="pile-petite" data-zone-bloc><legend class="titre-section">Zone à pointer</legend>
+            <p class="aide">Ajoutez l'image (radio, ECG, schéma…), puis dessinez dessus la ou les zones justes. L'étudiant place un repère par zone ; chaque zone touchée rapporte sa part des points.</p>
+            <div class="actions-zones">
+              <label class="btn contour petit fichier-saisie">${ouverte.zones.image ? "Changer l'image" : "+ Ajouter l'image à pointer"}<input type="file" accept="image/*" data-image-zone hidden></label>
+              <label class="champ-mini"><span>Repères attendus</span><input type="number" name="nb_zones" min="1" step="1" value="${q?.type === 'QZONE' && q.nb_reponses && q.nb_reponses !== (c.zones || []).length ? q.nb_reponses : ''}" placeholder="toutes"></label>
+            </div>
+            ${editeurZones()}
+          </fieldset>
+
           <label class="champ" data-qroc><span>Réponses acceptées (une par ligne)</span><textarea name="reponses_qroc" rows="3" placeholder="Ex. ECG&#10;électrocardiogramme">${(c.reponses_qroc || []).join('\n')}</textarea></label>
 
           <label class="champ"><span>Commentaire de correction (facultatif)</span><textarea name="commentaire" rows="4">${htmlVersTexte(c.commentaire || '').texte}</textarea></label>
@@ -169,6 +180,8 @@ export async function vueAdminSaisie(app, { id }) {
           <p class="aide" data-etat-enreg></p>
         </form>`);
       dessinerImages();
+      editeurZ = monterEditeurZones(editeur.querySelector('[data-editeur-zones]'), ouverte.zones, () => (modifie = true), (zone) => chargerImages(zone, app.api));
+      editeurZ.redessiner();
       ajusterType();
       dessinerDossiers();
       editeur.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -203,7 +216,8 @@ export async function vueAdminSaisie(app, { id }) {
     function ajusterType() {
       const f = editeur.querySelector('#f-question');
       const t = f.type.value;
-      f.querySelector('[data-propositions]').hidden = t === 'QROC';
+      f.querySelector('[data-propositions]').hidden = t === 'QROC' || t === 'QZONE';
+      f.querySelector('[data-zone-bloc]').hidden = t !== 'QZONE';
       f.querySelector('[data-qroc]').hidden = t !== 'QROC';
       f.querySelector('[data-nb]').hidden = t !== 'QRP';
     }
@@ -217,8 +231,18 @@ export async function vueAdminSaisie(app, { id }) {
       // La base n'accepte qu'un coefficient entier, 1 ou plus (vide = 1).
       const coefficient = f.coefficient.value.trim() === '' ? 1 : Number(f.coefficient.value);
       if (!Number.isInteger(coefficient) || coefficient < 1) return 'Coefficient invalide : un nombre entier, 1 ou plus.';
-      const q = { type, enonce: avecImages(texte, ouverte.images), propositions: [], nb_reponses: null, coefficient };
-      const correction = { bonnes: [], indispensables: [], inacceptables: [], reponses_qroc: [], explications: {}, commentaire: texteVersHtml(f.commentaire.value) };
+      const q = { type, enonce: avecImages(texte, ouverte.images), propositions: [], nb_reponses: null, coefficient, image_zone: null };
+      const correction = { bonnes: [], indispensables: [], inacceptables: [], reponses_qroc: [], zones: [], explications: {}, commentaire: texteVersHtml(f.commentaire.value) };
+      if (type === 'QZONE') {
+        if (!ouverte.zones.image) return "Ajoutez l'image sur laquelle les étudiants pointeront.";
+        if (!ouverte.zones.zones.length) return "Dessinez au moins une zone juste sur l'image.";
+        const nb = f.nb_zones.value.trim() === '' ? ouverte.zones.zones.length : Number(f.nb_zones.value);
+        if (!Number.isInteger(nb) || nb < 1 || nb > ouverte.zones.zones.length) return `Repères attendus : un nombre entier entre 1 et ${ouverte.zones.zones.length} (le nombre de zones dessinées).`;
+        q.image_zone = ouverte.zones.image;
+        q.nb_reponses = nb;
+        correction.zones = ouverte.zones.zones;
+        return { q, correction };
+      }
       if (type === 'QROC') {
         correction.reponses_qroc = [...new Set(f.reponses_qroc.value.split('\n').map((x) => x.trim()).filter(Boolean))];
         if (!correction.reponses_qroc.length) return 'Indiquez au moins une réponse acceptée.';
@@ -288,6 +312,19 @@ export async function vueAdminSaisie(app, { id }) {
     });
     el.addEventListener('change', async (e) => {
       if (e.target.name === 'type') ajusterType();
+      if (e.target.matches('[data-image-zone]')) {
+        const fichier = e.target.files[0];
+        e.target.value = '';
+        if (!fichier) return;
+        try {
+          const chemin = await app.api.ajouterImageQcm(id, fichier);
+          ouverte.zones.image = 'qcm-img:' + chemin;
+          modifie = true;
+          editeurZ?.redessiner();
+        } catch (err) {
+          app.message('Image non ajoutée : ' + err.message, 'erreur');
+        }
+      }
       if (e.target.matches('[data-image]')) {
         const fichier = e.target.files[0];
         e.target.value = '';

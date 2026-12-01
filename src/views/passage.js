@@ -10,7 +10,8 @@ import { html, brut } from '../lib/html.js';
 import { icones } from '../lib/icones.js';
 import { dateLongue, heure } from '../lib/dates.js';
 import { estEquipe } from '../lib/acces.js';
-import { aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES } from '../lib/qcm.js';
+import { aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES, reponseEnTexte } from '../lib/qcm.js';
+import { pointage, pointageLu, activerPointage } from './zone-rendu.js';
 import { ancrerQuestion, enTete } from './commun.js';
 import { bandeauNote, qcmCorrige, resumeParDossier } from './qcm-rendu.js';
 import { fileEnvoi, erreurReseau } from '../lib/envoi.js';
@@ -186,7 +187,7 @@ async function passage(app, s, copie, horloge, lu) {
   }
 
   const rep = (q) => reponses[q.id] || { choix: [], texte: '', validee: false };
-  const aRepondu = (q) => (q.type === 'QROC' ? !!rep(q).texte?.trim() : rep(q).choix?.length > 0);
+  const aRepondu = (q) => (reponseEnTexte(q) ? !!rep(q).texte?.trim() : rep(q).choix?.length > 0);
   // Question accessible : première du dossier, ou la précédente du dossier est validée.
   const accessible = (q) => q.qi === 0 || rep(q.dossier.questions[q.qi - 1]).validee;
   let courant = Math.max(0, questions.findIndex((q) => accessible(q) && !rep(q).validee));
@@ -217,6 +218,7 @@ async function passage(app, s, copie, horloge, lu) {
     let fini = false; // copie envoyée, ou épreuve fermée par le serveur
     let tempsEcoule = false;
     let confirmerVide = false;
+    activerPointage(el, (m, t) => app.message(m, t), () => !tempsEcoule && !fini);
 
     // --- Enregistrement (voir lib/envoi.js) ---
     const afficherStatut = (texte, classe = '') => {
@@ -317,7 +319,9 @@ async function passage(app, s, copie, horloge, lu) {
               return html`<article class="q-precedente">
                 <header class="q-bandeau"><span>Question ${x.num}</span><span>${rx.validee ? 'Validée' : LIBELLES_TYPES[x.type]}</span></header>
                 <div class="q-enonce">${brut(htmlQcm(x.enonce))}</div>
-                ${x.type === 'QROC'
+                ${x.type === 'QZONE'
+                  ? pointageLu(x, rx)
+                  : x.type === 'QROC'
                   ? html`<p class="q-reponse-qroc"><span class="aide">Votre réponse : </span>${rx.texte || '(sans réponse)'}</p>`
                   : html`<fieldset class="propositions" disabled><legend class="sr">Propositions</legend>${x.propositions.map(
                       (p, i) => html`<label class="prop">
@@ -335,7 +339,9 @@ async function passage(app, s, copie, horloge, lu) {
         <header class="q-bandeau"><span>Question ${q.num}</span><span>${LIBELLES_TYPES[q.type]}</span></header>
         <div class="q-enonce">${brut(htmlQcm(q.enonce))}</div>
         ${q.type === 'QRP' ? html`<p class="alerte" data-qrp>${q.nb_reponses} réponse${q.nb_reponses > 1 ? 's' : ''} attendue${q.nb_reponses > 1 ? 's' : ''} : vous ne pouvez pas cocher plus de ${q.nb_reponses} case${q.nb_reponses > 1 ? 's' : ''}.</p>` : ''}
-        ${q.type === 'QROC'
+        ${q.type === 'QZONE'
+          ? pointage(q, r, fige)
+          : q.type === 'QROC'
           ? html`<label class="champ"><span>Votre réponse</span><input class="qroc" data-qroc maxlength="500" autocomplete="off" value="${r.texte || ''}" ${fige ? 'disabled' : ''}></label>`
           : html`<fieldset class="propositions" ${fige ? 'disabled' : ''}><legend class="sr">Propositions</legend>${q.propositions.map(
               (p, i) => html`<label class="prop">
@@ -355,7 +361,7 @@ async function passage(app, s, copie, horloge, lu) {
         </div>`);
       chargerImages(zoneQ, app.api);
       // QROC : prêt à taper, curseur à la fin de ce qui est déjà écrit.
-      const champ = zoneQ.querySelector('[data-qroc]:not([disabled])');
+      const champ = zoneQ.querySelector('input.qroc[data-qroc]:not([disabled])');
       if (champ) {
         champ.focus({ preventScroll: true });
         champ.setSelectionRange(champ.value.length, champ.value.length);

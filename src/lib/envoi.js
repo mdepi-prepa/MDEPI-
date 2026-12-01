@@ -18,7 +18,7 @@ export const erreurReseau = (err) => /Pas de connexion|fetch|network|injoignable
 // Refus qui ferme la copie : plus aucune réponse ne sera acceptée.
 const copieFermee = (err) => /fermée|rendue/i.test(err?.message || '');
 // Refus de cette réponse seulement : la renvoyer ne servirait à rien.
-const refusReponse = (err) => /déjà validée|pas encore accessible|Question introuvable|Proposition inconnue|Trop de cases/i.test(err?.message || '');
+const refusReponse = (err) => /déjà validée|pas encore accessible|Question introuvable|Proposition inconnue|Trop de cases|Trop de repères|Repères invalides/i.test(err?.message || '');
 // Toute autre erreur (réseau coupé, serveur en panne, session à renouveler…)
 // est passagère : la réponse reste en attente et repart plus tard. On ne jette
 // jamais une réponse pour une raison que l'on ne connaît pas.

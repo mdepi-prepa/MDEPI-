@@ -6,6 +6,7 @@ import { html, brut } from '../lib/html.js';
 import { points, verdict, formatNote, niveauRang, fatale, pointsPonderes, nbAttendues, coefficient } from '../lib/bareme.js';
 import { lettre, htmlQcm, LIBELLES_TYPES } from '../lib/qcm.js';
 import { corrigerQroc } from '../lib/qroc.js';
+import { zoneCorrigee } from './zone-rendu.js';
 
 const VERDICTS = { juste: 'Juste', fausse: 'Fausse', oubliee: 'Oubliée' };
 
@@ -41,7 +42,9 @@ export function questionCorrigee(q, num, correction, reponse, avecCopie, editabl
   const pts = avecCopie ? pointsPonderes(q, c, reponse) : null;
   const qroc = avecCopie && q.type === 'QROC' ? corrigerQroc(reponse?.texte, c.reponses_qroc, c.refusees_qroc, c.partielles_qroc) : null;
   const corps =
-    q.type === 'QROC'
+    q.type === 'QZONE'
+      ? zoneCorrigee(q, c, reponse, avecCopie)
+      : q.type === 'QROC'
       ? html`<div class="qroc-corr">
           ${avecCopie
             ? html`<div class="qroc-votre ${brutes === 1 ? 'v-juste' : brutes > 0 ? 'v-partielle' : 'v-fausse'}"><span class="aide">Votre réponse</span><strong>${reponse?.texte || '(pas de réponse)'}</strong>
@@ -69,13 +72,13 @@ export function questionCorrigee(q, num, correction, reponse, avecCopie, editabl
   return html`<article class="q-corr">
     <header class="q-bandeau">
       <span>Question ${num} · Pondération ${coef}</span>
-      <span>${LIBELLES_TYPES[q.type]}${q.type === 'QRP' ? ` · ${nbAttendues(q, c)} réponses attendues` : ''}</span>
+      <span>${LIBELLES_TYPES[q.type]}${q.type === 'QRP' ? ` · ${nbAttendues(q, c)} réponses attendues` : ''}${q.type === 'QZONE' && nbAttendues(q, c) > 1 ? ` · ${nbAttendues(q, c)} zones attendues` : ''}</span>
     </header>
     <div class="q-corps">
       ${q.statut === 'annulee' ? html`<p class="alerte rouge">Question annulée : elle ne compte pas dans la note.</p>` : ''}
       ${q.statut === 'neutralisee' ? html`<p class="alerte">Question neutralisée : tous les candidats ont les points.</p>` : ''}
       ${avecCopie && q.statut !== 'annulee'
-        ? html`<p class="q-points ${pts === coef ? 'plein' : pts > 0 ? 'partiel' : 'nul'}">${formatNote(Math.round(pts * 100) / 100)} / ${coef} point${coef > 1 ? 's' : ''}${reponse?.validee === false ? ' · réponse non validée' : ''}${q.type !== 'QROC' && reponse?.choix?.length && fatale(c, reponse.choix) ? ' · proposition indispensable oubliée ou inacceptable cochée' : ''}${q.type === 'QRP' && (reponse?.choix?.length || 0) > nbAttendues(q, c) ? ' · plus de cases cochées que de réponses attendues' : ''}</p>`
+        ? html`<p class="q-points ${pts === coef ? 'plein' : pts > 0 ? 'partiel' : 'nul'}">${formatNote(Math.round(pts * 100) / 100)} / ${coef} point${coef > 1 ? 's' : ''}${reponse?.validee === false ? ' · réponse non validée' : ''}${q.type !== 'QROC' && q.type !== 'QZONE' && reponse?.choix?.length && fatale(c, reponse.choix) ? ' · proposition indispensable oubliée ou inacceptable cochée' : ''}${q.type === 'QRP' && (reponse?.choix?.length || 0) > nbAttendues(q, c) ? ' · plus de cases cochées que de réponses attendues' : ''}</p>`
         : ''}
       <div class="q-enonce">${brut(htmlQcm(q.enonce))}</div>
       ${corps}

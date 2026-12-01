@@ -14,7 +14,12 @@ export const LIBELLES_TYPES = {
   QRM: 'Question à réponses multiples',
   QRP: 'Question à réponses précisées',
   QROC: 'Question à réponse ouverte et courte',
+  QZONE: 'Question à zone à pointer',
 };
+
+// Réponse écrite (QROC) ou repères posés sur l'image (QZONE) : stockés dans
+// « texte » ; les autres types cochent des cases (« choix »).
+export const reponseEnTexte = (q) => q?.type === 'QROC' || q?.type === 'QZONE';
 
 // Liste à plat des questions d'un QCM, avec leur numéro dans le dossier.
 export function aPlat(qcm) {
@@ -139,8 +144,8 @@ export function csvCopies(qcm, corrections, resultats, copies) {
       lignes.push([
         r.nom, r.prenom, r.email, r.groupe, q.dossier.titre, `Q${q.qi + 1}`, q.type,
         lettres(x?.choix), x?.texte || '', x?.validee ? 'oui' : 'non',
-        q.type === 'QROC' ? (c.reponses_qroc || []).join(' | ') : lettres(c.bonnes),
-        virgule(c.bonnes || c.reponses_qroc ? pointsPonderes(q, c, x) : ''),
+        q.type === 'QROC' ? (c.reponses_qroc || []).join(' | ') : q.type === 'QZONE' ? `${(c.zones || []).length} zone(s)` : lettres(c.bonnes),
+        virgule(c.bonnes || c.reponses_qroc || c.zones ? pointsPonderes(q, c, x) : ''),
         dateHeure(x?.modifiee_le),
       ]);
     }

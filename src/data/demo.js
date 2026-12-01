@@ -4,12 +4,14 @@
 import { peutVoirSeance, peutVoirAnnonce, peutVoirFiche, estAdmin, estEquipe } from '../lib/acces.js';
 import { serieDe, noterCopie, imagesUtilisees, renommerImages, qrocACorriger } from '../lib/qcm.js';
 import { corrigerQroc, cle } from '../lib/qroc.js';
+import { lireReperes, centreZone } from '../lib/zones.js';
 import { propositionsDemo, ranger, DECISIONS } from '../lib/qroc-ia.js';
 import { QCM_DEMO } from './demo-qcm.js';
+import { ZONES_DEMO, IMAGES_DEMO } from './demo-zones.js';
 import { calculerSuivi } from '../lib/suivi.js';
 import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
 
-const CLE = 'mdepi-demo-v9';
+const CLE = 'mdepi-demo-v10';
 const DEJA_COMMENCE = 'Des étudiants ont déjà commencé cette épreuve : on ne peut plus ajouter ni retirer de question (les corrections restent modifiables).';
 export const CODE_DEMO = '123456';
 
@@ -163,14 +165,14 @@ function donneesInitiales() {
     { id: uid(), texte: 'Replay de la conférence d’endocrinologie en ligne.', promos: ['D2'], publiee_le: jour(-2, 10) },
     { id: uid(), texte: 'Bienvenue sur l’app MDEPi ! Ajoutez-la à votre écran d’accueil pour la retrouver facilement.', promos: ['D1', 'D2', 'D3', 'D4'], publiee_le: jour(-5, 9) },
   ];
-  const qcm = { dossiers: [], questions: [], corrections: {}, copies: [], images: {} };
+  const qcm = { dossiers: [], questions: [], corrections: {}, copies: [], images: { ...IMAGES_DEMO } };
   const poser = (seance, dossiers) => importer(qcm, seance.id, dossiers);
-  poser(par('CCB n°2'), [...QCM_DEMO.kfp1, ...QCM_DEMO.dp4, ...QCM_DEMO.kfp2]);
-  poser(par('Épreuve en ligne'), [...QCM_DEMO.dp4, ...QCM_DEMO.kfp2]);
+  poser(par('CCB n°2'), [...QCM_DEMO.kfp1, ...QCM_DEMO.dp4, ...QCM_DEMO.kfp2, ...ZONES_DEMO]);
+  poser(par('Épreuve en ligne'), [...QCM_DEMO.dp4, ...QCM_DEMO.kfp2, ...ZONES_DEMO]);
   poser(ccb3A, QCM_DEMO.dp4);
 
   poser(partielA, [...QCM_DEMO.dp4, ...QCM_DEMO.kfp2]);
-  poser(par("QCM d'entraînement"), QCM_DEMO.kfp2);
+  poser(par("QCM d'entraînement"), [...QCM_DEMO.kfp2, ...ZONES_DEMO]);
   poser(par('QCM coaching'), QCM_DEMO.dp4);
 
   // Copies fictives (réponses plus ou moins justes) des étudiants concernés.
@@ -186,7 +188,11 @@ function donneesInitiales() {
           const c = qcm.corrections[q.id];
           const choix = q.propositions.filter((p) => (alea() < niveau) === c.bonnes.includes(p.id)).map((p) => p.id);
           const variantes = REPONSES_QROC_DEMO[q.qti_id] || [];
-          const texte = q.type === 'QROC' ? variantes[Math.floor(alea() * variantes.length)] || '' : '';
+          const texte = q.type === 'QROC'
+            ? variantes[Math.floor(alea() * variantes.length)] || ''
+            : q.type === 'QZONE'
+              ? c.zones.slice(0, q.nb_reponses || 1).map((z) => (alea() < niveau ? centreZone(z) : [alea() * 100, alea() * 100])).map((p) => p.map((v) => Math.round(v * 10) / 10).join(',')).join(';')
+              : '';
           reponses[q.id] = { question_id: q.id, choix: q.type === 'QRU' ? choix.slice(0, 1) : choix, texte, validee: true, modifiee_le: jour(j, 10) };
         }
         qcm.copies.push({ id: uid(), seance_id: seance.id, user_id: i.email, commencee_le: jour(j, 9, 2), rendue_le: jour(j, 10, 50 - n * 3), reponses });
@@ -247,8 +253,8 @@ function importer(db, serie, dossiers) {
     db.dossiers.push(dossier);
     d.questions.forEach((q, qi) => {
       const id = uid();
-      db.questions.push({ id, serie_id: serie, dossier_id: dossier.id, qti_id: q.qti_id, ordre: di * 1000 + qi, type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1, statut: 'normale' });
-      db.corrections[id] = { question_id: id, refusees_qroc: [], partielles_qroc: [], indispensables: [], inacceptables: [], ...q.correction };
+      db.questions.push({ id, serie_id: serie, dossier_id: dossier.id, qti_id: q.qti_id, ordre: di * 1000 + qi, type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1, statut: 'normale', image_zone: q.image_zone || null });
+      db.corrections[id] = { question_id: id, refusees_qroc: [], partielles_qroc: [], indispensables: [], inacceptables: [], zones: [], ...q.correction };
     });
   });
 }
@@ -573,8 +579,8 @@ export function creerBackendDemo() {
     },
     async enregistrerQuestionSaisie(seanceId, dossierId, questionId, q, correction) {
       exiger(estEquipe);
-      const champs = { type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1 };
-      const vierge = { refusees_qroc: [], partielles_qroc: [], indispensables: [], inacceptables: [], reponses_qroc: [], bonnes: [], explications: {}, commentaire: '' };
+      const champs = { type: q.type, enonce: q.enonce, propositions: q.propositions, nb_reponses: q.nb_reponses || null, coefficient: q.coefficient || 1, image_zone: q.image_zone || null };
+      const vierge = { refusees_qroc: [], partielles_qroc: [], indispensables: [], inacceptables: [], reponses_qroc: [], bonnes: [], zones: [], explications: {}, commentaire: '' };
       if (questionId) {
         Object.assign(db.questions.find((x) => x.id === questionId), champs);
         db.corrections[questionId] = { ...vierge, ...db.corrections[questionId], ...correction, question_id: questionId };
@@ -696,6 +702,8 @@ export function creerBackendDemo() {
       if ((choix || []).some((id) => !q.propositions.some((p) => p.id === id))) throw new Error('Proposition inconnue.');
       if (!questionAccessible(q)) throw new Error('Question pas encore accessible.');
       if (q.type === 'QRP' && new Set(choix || []).size > (q.nb_reponses || 99)) throw new Error(`Trop de cases cochées : ${q.nb_reponses} réponses attendues.`);
+      if (q.type === 'QZONE' && texte && (!/^\d{1,3}(\.\d)?,\d{1,3}(\.\d)?(;\d{1,3}(\.\d)?,\d{1,3}(\.\d)?)*$/.test(texte) || lireReperes(texte).length !== texte.split(';').length)) throw new Error('Repères invalides.');
+      if (q.type === 'QZONE' && lireReperes(texte).length > (q.nb_reponses || 1)) throw new Error(`Trop de repères : ${q.nb_reponses || 1} attendu(s).`);
       if (c.reponses[questionId]?.validee) throw new Error('Question déjà validée.');
       c.reponses[questionId] = { question_id: questionId, choix: [...new Set(choix || [])], texte: (texte || '').slice(0, 500), validee: !!valider, modifiee_le: new Date().toISOString() };
       sauver();
