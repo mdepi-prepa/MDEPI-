@@ -604,8 +604,40 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .ligne-ajout { display: flex; gap: 8px; }
 .ligne-ajout input { flex: 1; min-width: 0; }
 .ligne-ajout .btn { flex: none; }
-.ligne-entrainement { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
-.ligne-entrainement .pile-mini { flex: 1; min-width: 0; }
+/* Entraînement : une tuile par épreuve, meilleure note dans un anneau coloré */
+.grille-entrainement { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .grille-entrainement { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+.vide-entrainement { grid-column: 1 / -1; }
+.tuile-entrainement { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0; transition: box-shadow var(--transition), border-color var(--transition), transform var(--transition); }
+@media (hover: hover) { .tuile-entrainement:hover { border-color: #b9c8d1; box-shadow: var(--ombre-haute); transform: translateY(-1px); } }
+@media (min-width: 700px) { .tuile-entrainement { padding: 14px; } }
+.tuile-tete { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.tuile-matiere { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--petrole); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge-nouveau { flex: none; background: var(--turquoise); color: var(--turquoise-texte); font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.tuile-titre { font-size: 14px; line-height: 1.25; color: var(--titre); overflow-wrap: anywhere; }
+@media (min-width: 700px) { .tuile-titre { font-size: 15px; } }
+.anneau-score { position: relative; width: 72px; height: 72px; margin: 2px auto 0; }
+@media (min-width: 700px) { .anneau-score { width: 84px; height: 84px; } }
+.anneau-score svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+.anneau-score circle { fill: none; stroke-width: 8; }
+.anneau-fond { stroke: var(--gris); }
+.anneau-part { stroke: currentColor; stroke-linecap: round; }
+.anneau-score.classement-milieu { color: #c77a12; }
+.anneau-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.anneau-centre b { font: 700 19px/1 var(--titres); }
+.anneau-score.classement-milieu .anneau-centre b { color: var(--orange); }
+@media (min-width: 700px) { .anneau-centre b { font-size: 21px; } }
+.anneau-centre small { font-size: 10.5px; color: var(--encre-3); margin-top: 2px; }
+.anneau-score.a-faire .anneau-centre b { font: 600 12.5px/1 var(--texte); color: var(--encre-3); }
+.tuile-bas { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--encre-3); margin-top: auto; }
+.tuile-bas > span { white-space: nowrap; }
+@media (max-width: 699px) { .tuile-dossiers { display: none; } }
+.puces-matieres .puce[data-puce] { font-size: 13px; padding: 6px 12px; }
+.puces-matieres .puce[data-puce].actif { background: var(--petrole); border-color: var(--petrole); color: #fff; font-weight: 600; }
+.tuile-derniere { font-size: 12px; color: var(--encre-3); text-align: center; margin-top: -4px; }
+.tuile-entrainement .btn { min-height: 40px; font-size: 14px; gap: 6px; padding: 0 8px; }
+.tuile-entrainement .btn.contour { color: var(--petrole); border-color: var(--petrole); border-width: 1.5px; box-shadow: none; }
+.tuile-entrainement .btn.plein { box-shadow: none; }
 .progression { height: 6px; background: var(--gris); border-radius: 3px; overflow: hidden; }
 .progression span { display: block; height: 100%; background: var(--accent); }
 .passage-question .q-corr { border: none; }

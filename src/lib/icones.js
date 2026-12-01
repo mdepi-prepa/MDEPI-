@@ -16,6 +16,7 @@ export const icones = {
   cloche: (t) => svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', t),
   lieu: (t) => svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', t),
   lecture: (t) => brut(`<svg width="${t || 18}" height="${t || 18}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`),
+  refaire: (t) => svg('<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/>', t, 2.2),
   retour: (t) => svg('<path d="M15 6l-6 6 6 6"/>', t, 2),
   chevron: (t) => svg('<path d="M9 6l6 6-6 6"/>', t, 2),
   fichier: (t) => svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>', t),

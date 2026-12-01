@@ -11,7 +11,7 @@ import { dateCourte } from '../lib/dates.js';
 import { pointsPonderes, coefficient, formatNote, noteSur20 } from '../lib/bareme.js';
 import { serieDe, aPlat, lettre, htmlQcm, chargerImages, LIBELLES_TYPES, noterCopie, CATEGORIES, categorieDe, reponseEnTexte } from '../lib/qcm.js';
 import { pointage, pointageLu, activerPointage } from './zone-rendu.js';
-import { ancrerQuestion, enTete, stylePromo } from './commun.js';
+import { ancrerQuestion, enTete } from './commun.js';
 import { questionCorrigee, sommaireCopie, resumeParDossier } from './qcm-rendu.js';
 import { erreurReseau } from '../lib/envoi.js';
 
@@ -81,18 +81,37 @@ export async function vueEntrainement(app) {
   const infos = await Promise.all(candidates.map((s) => app.api.infosQcm(s.id).catch(() => null)));
   const liste = candidates.map((s, i) => ({ s, infos: infos[i] })).filter((x) => x.infos?.questions && x.infos.correction_visible);
 
-  const ligne = ({ s, infos: inf }) => {
+  // Couleur d'une note sur 20 : vert dès 14, orange de 10 à 14, rouge sous 10.
+  const niveauNote = (n) => (n >= 14 ? 'haut' : n >= 10 ? 'milieu' : 'bas');
+  // Anneau : la part colorée suit la meilleure note (sur 20).
+  const anneau = (n) => {
+    const r = 36, tour = 2 * Math.PI * r;
+    const part = n == null ? 0 : Math.max(0, Math.min(1, n / 20));
+    return brut(`<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" class="anneau-fond"/>${part > 0 ? `<circle cx="42" cy="42" r="${r}" class="anneau-part" stroke-dasharray="${(tour * part).toFixed(1)} ${tour.toFixed(1)}"/>` : ''}</svg>`);
+  };
+  const tuile = ({ s, infos: inf }) => {
     const t = tentatives.filter((e) => e.serie_id === serieDe(s));
     const notes = t.map((e) => noteSur20(Number(e.points), e.total));
-    return html`<a class="carte ligne-entrainement teinte-promo" style="${stylePromo(s.promos)}" href="#/entrainement/${s.id}" data-cat="${categorieDe(s)}" data-matiere="${s.matiere || ''}">
-      <div class="pile-mini">
-        <strong>${s.titre}</strong>
-        <span class="aide">${s.matiere ? s.matiere + ' · ' : ''}${dateCourte(s.debut)} · ${inf.questions} questions · ${inf.dossiers} dossier${inf.dossiers > 1 ? 's' : ''}</span>
-        ${t.length
-          ? html`<span class="aide">${t.length} tentative${t.length > 1 ? 's' : ''} · meilleure ${formatNote(Math.max(...notes))}/20 · dernière ${formatNote(notes[0])}/20</span>`
-          : html`<span class="aide">Pas encore fait</span>`}
-      </div>
-      <span class="btn-lecture" aria-hidden="true">${icones.lecture(18)}</span>
+    const meilleure = t.length ? Math.max(...notes) : null;
+    const libelle = meilleure == null
+      ? `${s.titre} : pas encore faite. Commencer.`
+      : `${s.titre} : meilleure note ${formatNote(meilleure)} sur 20, ${t.length} tentative${t.length > 1 ? 's' : ''}, dernière ${formatNote(notes[0])} sur 20. Refaire.`;
+    return html`<a class="carte tuile-entrainement" href="#/entrainement/${s.id}" data-cat="${categorieDe(s)}" data-matiere="${s.matiere || ''}" aria-label="${libelle}">
+      <span class="tuile-tete">
+        <span class="tuile-matiere">${s.matiere || 'Toutes matières'}</span>
+        ${meilleure == null ? html`<span class="badge-nouveau">Nouveau</span>` : ''}
+      </span>
+      <strong class="tuile-titre">${s.titre}</strong>
+      <span class="anneau-score${meilleure == null ? ' a-faire' : ' classement-' + niveauNote(meilleure)}">
+        ${anneau(meilleure)}
+        <span class="anneau-centre">${meilleure == null ? html`<b>À faire</b>` : html`<b>${formatNote(Math.round(meilleure * 10) / 10)}</b><small>/20</small>`}</span>
+      </span>
+      <span class="tuile-bas">
+        <span>${inf.questions} q.<span class="tuile-dossiers"> · ${inf.dossiers} dossier${inf.dossiers > 1 ? 's' : ''}</span></span>
+        <span>${t.length ? `${t.length} tentative${t.length > 1 ? 's' : ''}` : dateCourte(s.debut)}</span>
+      </span>
+      ${t.length > 1 ? html`<span class="tuile-derniere">Dernière : <b class="classement-${niveauNote(notes[0])}">${formatNote(notes[0])}/20</b></span>` : ''}
+      <span class="btn ${meilleure == null ? 'plein' : 'contour'}" aria-hidden="true">${meilleure == null ? html`${icones.lecture(14)} Commencer` : html`${icones.refaire(14)} Refaire`}</span>
     </a>`;
   };
   const matieresDe = (cat) => [...new Set(liste.filter((x) => categorieDe(x.s) === cat).map((x) => x.s.matiere).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -113,22 +132,23 @@ export async function vueEntrainement(app) {
       ${Object.entries(CATEGORIES).map(([cat, nom]) => html`<button type="button" role="tab" class="segment" data-onglet="${cat}">${nom}</button>`)}
     </div>
     <p class="aide" data-aide></p>
-    <label class="champ" data-filtre><span>Matière</span><select data-matiere><option value="">Toutes les matières</option></select></label>
-    <section class="pile-petite">
-      ${liste.map(ligne)}
-      <div class="carte" data-vide hidden><p class="aide" data-vide-texte></p></div>
+    <div class="puces-matieres" role="group" aria-label="Filtrer par matière" data-filtre></div>
+    <section class="grille-entrainement">
+      ${liste.map(tuile)}
+      <div class="carte vide-entrainement" data-vide hidden><p class="aide" data-vide-texte></p></div>
     </section>
   </div>`;
 
   function monter(el) {
     envoyerScoresEnAttente(app);
-    const select = el.querySelector('[data-matiere]');
+    const puces = el.querySelector('[data-filtre]');
+    let matiere = '';
     let onglet = lireOnglet();
     if (!CATEGORIES[onglet]) onglet = 'conference';
     const filtrer = () => {
-      const m = onglet === 'coaching' ? '' : select.value;
+      const m = onglet === 'coaching' ? '' : matiere;
       let n = 0;
-      el.querySelectorAll('[data-cat]').forEach((a) => {
+      el.querySelectorAll('a[data-cat]').forEach((a) => {
         a.hidden = a.dataset.cat !== onglet || (!!m && a.dataset.matiere !== m);
         if (!a.hidden) n++;
       });
@@ -147,19 +167,26 @@ export async function vueEntrainement(app) {
         b.setAttribute('aria-selected', String(b.dataset.onglet === cat));
       });
       el.querySelector('[data-aide]').textContent = AIDES[cat];
-      // Filtre par matière, sauf pour le coaching.
-      el.querySelector('[data-filtre]').hidden = cat === 'coaching';
-      const garde = select.value;
       const matieres = matieresDe(cat);
-      select.innerHTML = String(html`<option value="">Toutes les matières</option>${matieres.map((m) => html`<option>${m}</option>`)}`);
-      select.value = matieres.includes(garde) ? garde : '';
+      if (!matieres.includes(matiere)) matiere = '';
+      puces.innerHTML = String(html`${['', ...matieres].map((m) => html`<button type="button" class="puce${m === matiere ? ' actif' : ''}" data-puce="${m}" aria-pressed="${m === matiere}">${m || 'Toutes'}</button>`)}`);
+      // Rien à filtrer avec une seule matière.
+      puces.hidden = cat === 'coaching' || matieres.length < 2;
       filtrer();
     };
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-onglet]');
-      if (b) choisir(b.dataset.onglet);
+      if (b) return choisir(b.dataset.onglet);
+      const p = e.target.closest('[data-puce]');
+      if (p) {
+        matiere = p.dataset.puce;
+        puces.querySelectorAll('[data-puce]').forEach((x) => {
+          x.classList.toggle('actif', x.dataset.puce === matiere);
+          x.setAttribute('aria-pressed', String(x.dataset.puce === matiere));
+        });
+        filtrer();
+      }
     });
-    select.addEventListener('change', filtrer);
     choisir(onglet);
   }
 
