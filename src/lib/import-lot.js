@@ -48,5 +48,6 @@ export function seanceDuLot(lot, { promos, categorie = 'entrainement', debut = n
     groupes: [],
     replay_url: null,
     replay_duree_min: null,
+    items: Array.isArray(lot.items) ? lot.items.map(String) : [],
   };
 }

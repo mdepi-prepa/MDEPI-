@@ -6,6 +6,7 @@ import { html } from '../../lib/html.js';
 import { CODES_PROMOS } from '../../lib/promos.js';
 import { lireFichiers } from '../../lib/qti.js';
 import { lireLots, qcmDuLot, seanceDuLot } from '../../lib/import-lot.js';
+import { memesItems } from '../../lib/items-qcm.js';
 import { CATEGORIES, qcmLibre } from '../../lib/qcm.js';
 import { enteteAdmin } from './index.js';
 
@@ -32,13 +33,19 @@ export async function vueAdminLot(app) {
         fichiers = await lireFichiers([f]);
         const r = await lireLots(fichiers);
         if (r.erreur) return (apercu.innerHTML = String(html`<p class="erreur">${r.erreur}</p>`));
-        const existants = new Set((await app.api.seances()).filter(qcmLibre).map((s) => s.titre));
-        lots = r.lots.map((l) => ({ ...l, deja: existants.has(l.titre) }));
+        const existants = new Map((await app.api.seances()).filter(qcmLibre).map((s) => [s.titre, s]));
+        // Un QCM déjà importé n'est pas recréé ; ses items EDN sont mis à jour s'ils ont changé.
+        lots = r.lots.map((l) => {
+          const s = existants.get(l.titre);
+          return { ...l, deja: !!s, seanceId: s?.id, aEtiqueter: !!s && Array.isArray(l.items) && l.items.length > 0 && !memesItems(s.items, l.items) };
+        });
         const nouveaux = lots.filter((l) => !l.deja);
+        const aEtiqueter = lots.filter((l) => l.aEtiqueter);
+        const avecItems = lots.filter((l) => l.items?.length).length;
         const parMatiere = {};
         for (const l of nouveaux) parMatiere[l.matiere || 'Sans matière'] = (parMatiere[l.matiere || 'Sans matière'] || 0) + 1;
         apercu.innerHTML = String(html`
-          <p><strong>${lots.length} QCM</strong> dans le ZIP (${lots.reduce((n, l) => n + (l.questions || 0), 0)} questions)${lots.length - nouveaux.length ? `, dont ${lots.length - nouveaux.length} déjà importés` : ''}.</p>
+          <p><strong>${lots.length} QCM</strong> dans le ZIP (${lots.reduce((n, l) => n + (l.questions || 0), 0)} questions)${lots.length - nouveaux.length ? `, dont ${lots.length - nouveaux.length} déjà importés` : ''}.${avecItems ? ` ${avecItems} QCM ont leurs items EDN.` : ''}</p>
           <div class="tableau-defile"><table class="tableau"><thead><tr><th>Matière</th><th>QCM à créer</th></tr></thead>
             <tbody>${Object.entries(parMatiere).sort((a, b) => a[0].localeCompare(b[0], 'fr')).map(([m, n]) => html`<tr><td>${m}</td><td>${n}</td></tr>`)}</tbody></table></div>
           <form class="pile" data-options>
@@ -47,8 +54,8 @@ export async function vueAdminLot(app) {
             <fieldset class="cases"><legend>Onglet dans Entraînement</legend>
               <label class="case"><input type="radio" name="categorie" value="entrainement" checked> ${CATEGORIES.entrainement}</label>
               <label class="case"><input type="radio" name="categorie" value="coaching"> ${CATEGORIES.coaching}</label></fieldset>
-            <div class="actions">${nouveaux.length
-              ? html`<button class="btn plein" type="submit">Importer ${nouveaux.length} QCM</button>`
+            <div class="actions">${nouveaux.length || aEtiqueter.length
+              ? html`<button class="btn plein" type="submit">${nouveaux.length ? `Importer ${nouveaux.length} QCM` : ''}${nouveaux.length && aEtiqueter.length ? ' et ' : ''}${aEtiqueter.length ? `${nouveaux.length ? 'a' : 'A'}jouter les items à ${aEtiqueter.length} QCM déjà importé${aEtiqueter.length > 1 ? 's' : ''}` : ''}</button>`
               : html`<span class="aide">Tout est déjà importé.</span>`}</div>
           </form>
           <div data-progres></div>`);
@@ -97,8 +104,22 @@ export async function vueAdminLot(app) {
           if (seance) await app.api.supprimerSeance(seance.id).catch(() => {});
         }
       }
+      // Items EDN des QCM déjà importés (import fait avant les items).
+      let etiquetes = 0;
+      for (const lot of lots.filter((l) => l.aEtiqueter)) {
+        if (arreter) break;
+        afficher(`items EDN de ${lot.titre}`);
+        try {
+          await app.api.enregistrerSeance({ id: lot.seanceId, items: lot.items.map(String) });
+          lot.aEtiqueter = false;
+          etiquetes++;
+        } catch (err) {
+          erreurs.push(`${lot.titre} (items) : ${err.message}`);
+          if (/schema\.sql/.test(err.message)) break;
+        }
+      }
       afficher(null);
-      app.message(`${faits} QCM importé${faits > 1 ? 's' : ''}${erreurs.length ? `, ${erreurs.length} en erreur` : ''}.`, erreurs.length ? 'erreur' : undefined);
+      app.message(`${faits} QCM importé${faits > 1 ? 's' : ''}${etiquetes ? `, items ajoutés à ${etiquetes} QCM` : ''}${erreurs.length ? `, ${erreurs.length} en erreur` : ''}.`, erreurs.length ? 'erreur' : undefined);
     }
   }
 

@@ -137,7 +137,7 @@ function donneesInitiales() {
     s('Conf Gynéco 1', 'Gynécologie Obstétrique', jour(2, 18, 30), jour(2, 20, 0), '106 rue Sainte-Cécile', { epreuve: true, zoom_url: null, promos: ['D4'] }),
     s('CCB n°1 · examen blanc', 'Toutes matières', jour(3, 9), jour(3, 12), '106 rue Sainte-Cécile', { epreuve: true, zoom_url: null, promos: ['D1'] }),
     // QCM rangés directement dans Entraînement (hors planning).
-    s("QCM d'entraînement · cholestase", 'Gastro-entérologie', jour(-4, 8), jour(-4, 10), 'En ligne', { epreuve: true, zoom_url: null, categorie: 'entrainement' }),
+    s("QCM d'entraînement · cholestase", 'Gastro-entérologie', jour(-4, 8), jour(-4, 10), 'En ligne', { epreuve: true, zoom_url: null, categorie: 'entrainement', items: ['277', '278'] }),
     s('QCM coaching · méthode des DP', 'Transversale', jour(-1, 8), jour(-1, 10), 'En ligne', { epreuve: true, zoom_url: null, categorie: 'coaching' }),
   ];
   const par = (debutTitre) => seances.find((x) => x.titre.startsWith(debutTitre));

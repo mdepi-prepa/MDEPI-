@@ -14,6 +14,7 @@ import { pointage, pointageLu, activerPointage } from './zone-rendu.js';
 import { ancrerQuestion, enTete } from './commun.js';
 import { questionCorrigee, sommaireCopie, resumeParDossier } from './qcm-rendu.js';
 import { erreurReseau } from '../lib/envoi.js';
+import { numerosItem, libelleItems } from '../lib/items-qcm.js';
 
 const CLE_ONGLET = 'mdepi-entrainement-onglet';
 const lireOnglet = () => {
@@ -68,7 +69,8 @@ export function envoyerScoresEnAttente(app) {
   return envoiAttente;
 }
 
-export async function vueEntrainement(app) {
+// params.item (route entrainement/item/:item, depuis l'EDN Tracker) : QCM d'entraînement de cet item.
+export async function vueEntrainement(app, params = {}) {
   const [seances, tentatives] = await Promise.all([app.api.seances(), app.api.mesEntrainements().catch(() => [])]);
   const maintenant = new Date();
   // Une ligne par épreuve (série) : conférence une fois finie, QCM d'entraînement
@@ -97,12 +99,13 @@ export async function vueEntrainement(app) {
     const libelle = meilleure == null
       ? `${s.titre} : pas encore faite. Commencer.`
       : `${s.titre} : meilleure note ${formatNote(meilleure)} sur 20, ${t.length} tentative${t.length > 1 ? 's' : ''}, dernière ${formatNote(notes[0])} sur 20. Refaire.`;
-    return html`<a class="carte tuile-entrainement" href="#/entrainement/${s.id}" data-cat="${categorieDe(s)}" data-matiere="${s.matiere || ''}" aria-label="${libelle}">
+    return html`<a class="carte tuile-entrainement" href="#/entrainement/${s.id}" data-cat="${categorieDe(s)}" data-matiere="${s.matiere || ''}" data-items="${(s.items || []).flatMap(numerosItem).join(' ')}" aria-label="${libelle}">
       <span class="tuile-tete">
         <span class="tuile-matiere">${s.matiere || 'Toutes matières'}</span>
         ${meilleure == null ? html`<span class="badge-nouveau">Nouveau</span>` : ''}
       </span>
       <strong class="tuile-titre">${s.titre}</strong>
+      ${s.items?.length ? html`<span class="tuile-items" title="Items EDN : ${s.items.join(', ')}">${libelleItems(s.items)}</span>` : ''}
       <span class="anneau-score${meilleure == null ? ' a-faire' : ' classement-' + niveauNote(meilleure)}">
         ${anneau(meilleure)}
         <span class="anneau-centre">${meilleure == null ? html`<b>À faire</b>` : html`<b>${formatNote(Math.round(meilleure * 10) / 10)}</b><small>/20</small>`}</span>
@@ -134,6 +137,9 @@ export async function vueEntrainement(app) {
     </div>
     <p class="aide" data-aide></p>
     <div class="puces-matieres" role="group" aria-label="Filtrer par matière" data-filtre></div>
+    <form class="filtre-item" data-filtre-item hidden role="search">
+      <label><span>Item EDN</span><input type="search" name="item" inputmode="numeric" placeholder="N° (ex. 339)" autocomplete="off" value="${params.item || ''}"></label>
+    </form>
     <section class="grille-entrainement">
       ${liste.map(tuile)}
       <div class="carte vide-entrainement" data-vide hidden><p class="aide" data-vide-texte></p></div>
@@ -143,18 +149,25 @@ export async function vueEntrainement(app) {
   function monter(el) {
     envoyerScoresEnAttente(app);
     const puces = el.querySelector('[data-filtre]');
+    const champItem = el.querySelector('[data-filtre-item]');
     let matiere = '';
-    let onglet = lireOnglet();
+    let onglet = params.item ? 'entrainement' : lireOnglet();
     if (!CATEGORIES[onglet]) onglet = 'conference';
+    // Numéros d'item cherchés (« 109/131 » → 109 et 131) ; vide = pas de filtre.
+    let numeros = numerosItem(params.item);
     const filtrer = () => {
       const m = onglet === 'coaching' ? '' : matiere;
+      const ni = champItem.hidden ? [] : numeros;
       let n = 0;
       el.querySelectorAll('a[data-cat]').forEach((a) => {
-        a.hidden = a.dataset.cat !== onglet || (!!m && a.dataset.matiere !== m);
+        const items = a.dataset.items ? a.dataset.items.split(' ').map(Number) : [];
+        a.hidden = a.dataset.cat !== onglet || (!!m && a.dataset.matiere !== m) || (ni.length > 0 && !ni.some((x) => items.includes(x)));
         if (!a.hidden) n++;
       });
       el.querySelector('[data-vide]').hidden = n > 0;
-      el.querySelector('[data-vide-texte]').textContent = m ? `Rien en ${m} pour le moment.` : VIDES[onglet];
+      el.querySelector('[data-vide-texte]').textContent = ni.length
+        ? `Aucun QCM pour l'item ${ni.join(' / ')}${m ? ` en ${m}` : ''} pour le moment.`
+        : m ? `Rien en ${m} pour le moment.` : VIDES[onglet];
     };
     const choisir = (cat) => {
       onglet = cat;
@@ -173,6 +186,8 @@ export async function vueEntrainement(app) {
       puces.innerHTML = String(html`${['', ...matieres].map((m) => html`<button type="button" class="puce${m === matiere ? ' actif' : ''}" data-puce="${m}" aria-pressed="${m === matiere}">${m || 'Toutes'}</button>`)}`);
       // Rien à filtrer avec une seule matière.
       puces.hidden = cat === 'coaching' || matieres.length < 2;
+      // Recherche par item : seulement si des QCM de l'onglet ont des items.
+      champItem.hidden = !liste.some((x) => categorieDe(x.s) === cat && x.s.items?.length);
       filtrer();
     };
     el.addEventListener('click', (e) => {
@@ -187,6 +202,11 @@ export async function vueEntrainement(app) {
         });
         filtrer();
       }
+    });
+    champItem.addEventListener('submit', (e) => e.preventDefault());
+    champItem.item.addEventListener('input', () => {
+      numeros = numerosItem(champItem.item.value);
+      filtrer();
     });
     choisir(onglet);
   }

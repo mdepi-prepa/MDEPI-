@@ -43,6 +43,7 @@ const ROUTES = [
   ['epreuve/:id/correction', vueMaCorrection],
   ['annonces', vueAnnonces],
   ['entrainement', vueEntrainement],
+  ['entrainement/item/:item', vueEntrainement],
   ['entrainement/:id', vueRejouer],
   ['cartes', vueCartes],
   ['cartes/lisa', (app) => vueCartes(app, { onglet: 'lisa' })],

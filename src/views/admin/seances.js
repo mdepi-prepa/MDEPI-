@@ -1,4 +1,5 @@
 // Back-office : séances du planning, replays et documents.
+import { lireItems } from '../../lib/items-qcm.js';
 import { html } from '../../lib/html.js';
 import { LIEUX, CODES_PROMOS, couleurPromo } from '../../lib/promos.js';
 import { MATIERES, TOUTES_MATIERES } from '../../lib/matieres.js';
@@ -136,6 +137,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       <label class="champ" data-matiere-autre ${matiereAutre ? '' : 'hidden'}><span>Autre matière</span><input name="matiere_autre" value="${matiereAutre ? s.matiere : ''}" placeholder="Ex. Méthodologie, Lecture critique d’article"></label>
       </div>
       <p class="aide" data-libre-info ${qcmLibre(s) ? '' : 'hidden'}>QCM en accès libre : ni date ni horaire, il apparaît tout de suite dans Entraînement pour les promos cochées.</p>
+      <label class="champ" data-libre-items ${qcmLibre(s) ? '' : 'hidden'}><span>Items EDN (numéros de l'EDN Tracker, séparés par des virgules)</span><input name="items" value="${(s.items || []).join(', ')}" placeholder="Ex. 339, 231" inputmode="text" autocomplete="off"></label>
       <div class="pile" data-horaire ${qcmLibre(s) ? 'hidden' : ''}>
       <div class="grille-3">
         <label class="champ"><span>Date</span><input type="date" name="date" required value="${deb.date}"></label>
@@ -229,6 +231,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       const l = libre();
       form.querySelector('[data-horaire]').hidden = l;
       form.querySelector('[data-libre-info]').hidden = !l;
+      form.querySelector('[data-libre-items]').hidden = !l;
       form.querySelector('[data-groupes]').hidden = l;
       for (const n of ['date', 'h_debut', 'h_fin']) form[n].required = !l;
     };
@@ -289,6 +292,9 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
         replay_url: String(d.get('replay_url')).trim() || null,
         replay_duree_min: d.get('replay_duree_min') ? Number(d.get('replay_duree_min')) : null,
       };
+      // Items EDN : seulement pour un QCM en accès libre (envoyés aussi vides pour les effacer).
+      if (enLibre) donnees.items = lireItems(d.get('items'));
+      else if (s.items?.length) donnees.items = [];
       if (copie && donnees.epreuve) Object.assign(donnees, { serie: s.serie, correction_publiee: !!s.correction_publiee, publication: s.publication || 'cloture', publication_le: s.publication_le || null });
       // Changement de salle, d'horaire ou annulation : signalé aux étudiants.
       if (!nouvelle) {

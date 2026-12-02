@@ -10,6 +10,8 @@ import {
   ajouterSupplementaire, aReviser, revisionsSemaine, bilanMatiere, messagePlanification, grouperMatieres, chercher, numeroCourt, numeroPrincipal, parCle,
 } from '../lib/items.js';
 import { enTete, vide } from './commun.js';
+import { qcmLibre } from '../lib/qcm.js';
+import { qcmDeItem, numerosItem } from '../lib/items-qcm.js';
 
 const ONGLETS = [
   ['jour', "Aujourd'hui", '#/items'],
@@ -347,7 +349,7 @@ export async function vueItemsChercher(app) {
 
 // ---------- Un item ----------
 export async function vueItem(app, { cle }) {
-  const [{ items, revs }, fiches] = await Promise.all([charger(app), app.api.fiches().catch(() => [])]);
+  const [{ items, revs }, fiches, seances] = await Promise.all([charger(app), app.api.fiches().catch(() => []), app.api.seances().catch(() => [])]);
   const special = garde(app, items);
   if (special) return special;
   const auj = jourLocal();
@@ -359,6 +361,8 @@ export async function vueItem(app, { cle }) {
   const n = numeroPrincipal(it.numero);
   const lisa = n ? fiches.find((f) => f.cle === `lisa-${n}`) : null;
   const syntheses = n ? fiches.filter((f) => f.type === 'synthese' && f.item === n) : [];
+  // QCM d'entraînement rattachés à cet item (tag « items » posé à l'import).
+  const nbQcm = !numerosItem(it.numero).length ? 0 : seances.filter((x) => qcmLibre(x) && !x.annulee && qcmDeItem(x, it.numero)).length;
 
   const frise = rev
     ? html`<div class="frise-etapes">${ETAPES.map((e, i) => {
@@ -413,7 +417,9 @@ export async function vueItem(app, { cle }) {
         <div class="carte liste">
           ${lisa ? html`<a class="ligne-doc ligne-fiche" href="#/fiche/${lisa.id}">${icones.fichier(18)}<span class="titre-fiche-liste">Fiche LiSA de l'item ${n}</span>${icones.chevron(16)}</a>` : ''}
           ${syntheses.map((f) => html`<a class="ligne-doc ligne-fiche" href="#/cartes">${icones.fichier(18)}<span class="titre-fiche-liste">Fiche synthétique : ${f.titre}</span>${icones.chevron(16)}</a>`)}
-          <a class="ligne-doc ligne-fiche" href="#/entrainement">${icones.entrainement(18)}<span class="titre-fiche-liste">QCM d'entraînement</span>${icones.chevron(16)}</a>
+          ${nbQcm
+            ? html`<a class="ligne-doc ligne-fiche" href="#/entrainement/item/${numerosItem(it.numero).join('-')}">${icones.entrainement(18)}<span class="titre-fiche-liste">${nbQcm} QCM d'entraînement sur cet item</span>${icones.chevron(16)}</a>`
+            : html`<a class="ligne-doc ligne-fiche" href="#/entrainement">${icones.entrainement(18)}<span class="titre-fiche-liste">QCM d'entraînement</span>${icones.chevron(16)}</a>`}
         </div>
         ${!lisa && !syntheses.length ? html`<p class="aide">Pas encore de fiche pour cet item dans Cartes.</p>` : ''}
       </section>

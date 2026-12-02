@@ -416,6 +416,13 @@ export function creerBackendSupabase(url, cleAnon) {
       let r = await ecrire(champs);
       // Base pas encore mise à jour (colonne « categorie » absente) : une
       // conférence s'enregistre quand même ; un QCM d'entraînement demande la mise à jour.
+      // Base pas encore mise à jour (colonne « items » absente) : on enregistre
+      // sans les items s'il n'y en a pas, sinon on demande la mise à jour.
+      if (r.error && /items/.test(r.error.message || '') && 'items' in champs) {
+        if (champs.items?.length) throw new Error('Base à mettre à jour pour les items EDN : relancez supabase/schema.sql dans Supabase (SQL Editor), puis réessayez.');
+        delete champs.items;
+        r = await ecrire(champs);
+      }
       if (r.error && /categorie/.test(r.error.message || '')) {
         if (champs.categorie && champs.categorie !== 'conference') throw new Error('Base à mettre à jour : relancez supabase/schema.sql dans Supabase (SQL Editor), puis réessayez.');
         const { categorie, ...sans } = champs;

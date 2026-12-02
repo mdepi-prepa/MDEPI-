@@ -326,6 +326,8 @@ alter table public.seances add column if not exists publication_le timestamptz;
 alter table public.seances add column if not exists categorie text not null default 'conference';
 alter table public.seances drop constraint if exists seances_categorie_check;
 alter table public.seances add constraint seances_categorie_check check (categorie in ('conference', 'entrainement', 'coaching'));
+-- Items EDN (numéros de l'EDN Tracker) d'un QCM d'entraînement : un QCM peut en avoir plusieurs.
+alter table public.seances add column if not exists items text[] not null default '{}';
 alter table public.seances drop constraint if exists seances_publication_check;
 alter table public.seances add constraint seances_publication_check check (publication in ('jamais', 'cloture', 'date'));
 
