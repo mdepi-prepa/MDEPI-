@@ -37,7 +37,7 @@ export function etiquettes(s) {
 
 // Ligne de séance du planning (bloc date à gauche).
 export function ligneSeance(s) {
-  return html`<a class="carte ligne-seance teinte-promo${s.annulee ? ' est-annulee' : ''}" style="${stylePromo(s.promos)}" href="#/seance/${s.id}">
+  return html`<a class="carte ligne-seance teinte-promo${s.annulee ? ' est-annulee' : ''}" style="${stylePromo(s.promos)}" href="#/seance/${s.id}" data-matiere="${s.matiere || ''}">
     <div class="bloc-date${s.epreuve ? ' epreuve' : ''}">
       <span class="jsem">${jourSemaineCourt(s.debut)}</span><span class="jnum">${numeroJour(s.debut)}</span>
     </div>

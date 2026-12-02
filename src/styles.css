@@ -1023,3 +1023,6 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
   .ps-titre { font-size: 16px; }
 }
 @media (min-width: 720px) { .ps-telephone, .ps-court { display: none; } }
+
+/* Planning : filtre par matière, sur plusieurs lignes quand la place le permet. */
+@media (min-width: 760px) { .puces-planning { flex-wrap: wrap; overflow-x: visible; } }
