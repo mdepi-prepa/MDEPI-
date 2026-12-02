@@ -1,86 +1,139 @@
-// Accueil › Planning global : calendrier des épreuves de toutes les promos et
-// de tous les groupes (intitulé, groupe, salle), pour voir les salles occupées.
+// Accueil › Planning global : la semaine des épreuves de toutes les promos et
+// de tous les groupes, rangée par salle, pour voir d'un coup d'œil quelle salle
+// est prise et laquelle est libre. Les épreuves en ligne ne sont pas affichées.
 import { html } from '../lib/html.js';
 import { cleJour, plageHoraire, dateLongue } from '../lib/dates.js';
-import { vide, etiquettesPromo, stylePromo } from './commun.js';
-import { couleurPromo } from '../lib/promos.js';
+import { couleurPromo, stylePromo, CODES_PROMOS, LIEUX } from '../lib/promos.js';
+import { icones } from '../lib/icones.js';
 
-const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const cle = (a, m, j) => `${a}-${String(m + 1).padStart(2, '0')}-${String(j).padStart(2, '0')}`;
+const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const EN_LIGNE = 'En ligne';
+const SANS_SALLE = 'Lieu non précisé';
+const SALLES = LIEUX.filter((l) => l !== EN_LIGNE);
+
+// Les jours sont manipulés comme des clés « AAAA-MM-JJ » (jour de Paris).
+const versDate = (k) => new Date(`${k}T00:00:00Z`);
+const versCle = (d) => d.toISOString().slice(0, 10);
+const ajouter = (k, n) => versCle(new Date(versDate(k).getTime() + n * 86400000));
+const lundiDe = (k) => ajouter(k, -((versDate(k).getUTCDay() + 6) % 7));
+const numero = (k) => versDate(k).getUTCDate();
+const moisCourt = (k) => MOIS_COURTS[versDate(k).getUTCMonth()];
+
+export function estEnLigne(salle) {
+  return /^\s*en ligne\s*$/i.test(salle || '');
+}
+
+// Salles à afficher : les trois adresses habituelles, puis toute autre salle
+// utilisée cette semaine (jamais « En ligne »).
+export function sallesDeLaSemaine(liste) {
+  const autres = [];
+  for (const e of liste) {
+    const s = (e.salle || '').trim() || SANS_SALLE;
+    if (estEnLigne(s) || SALLES.includes(s) || autres.includes(s)) continue;
+    autres.push(s);
+  }
+  return [...SALLES, ...autres.sort((a, b) => (a === SANS_SALLE) - (b === SANS_SALLE) || a.localeCompare(b))];
+}
+
+const salleDe = (e) => (e.salle || '').trim() || SANS_SALLE;
+
+function libellePromos(e, court) {
+  const p = e.promos || [];
+  if (!p.length) return '';
+  if (CODES_PROMOS.every((c) => p.includes(c))) return 'Toutes promos';
+  const g = e.groupes || 'tous les groupes';
+  return `${p.join(', ')} · ${court ? g.replace(/Groupe /g, 'gr. ').replace('tous les groupes', 'tous') : g}`;
+}
+
+function bloc(e, court = false) {
+  return html`<div class="ps-bloc" style="${stylePromo(e.promos || [])}">
+    <span class="ps-heure">${plageHoraire(e.debut, e.fin)}</span>
+    <strong>${e.titre}</strong>
+    <span class="ps-promo">${libellePromos(e, court)}</span>
+  </div>`;
+}
 
 export function sectionPlanningGlobal() {
   return html`<section class="pile-petite" aria-label="Planning global des épreuves">
-    <div class="ligne-haut"><h2 class="titre-section">Planning global</h2><span class="aide">Épreuves de tous les groupes</span></div>
-    <div class="carte calendrier" data-calendrier><p class="aide">Chargement…</p></div>
+    <div class="ligne-haut"><h2 class="titre-section">Planning global</h2><span class="aide">Occupation des salles</span></div>
+    <div class="carte planning-salles" data-calendrier><p class="aide">Chargement…</p></div>
   </section>`;
 }
 
 export function monterPlanningGlobal(el, app) {
   const zone = el.querySelector('[data-calendrier]');
   if (!zone) return;
-  const [a0, m0] = cleJour(new Date()).split('-').map(Number);
-  let annee = a0;
-  let mois = m0 - 1;
-  let choisi = cleJour(new Date());
-  let parJour = new Map();
+  const aujourdhui = cleJour(new Date());
+  let lundi = lundiDe(aujourdhui);
+  let choisi = aujourdhui;
+  let filtre = null; // null = toutes les promos
   const cache = new Map();
 
   async function charger() {
-    const k = `${annee}-${mois}`;
-    if (!cache.has(k)) {
+    if (!cache.has(lundi)) {
       // Large d'un jour de chaque côté : les jours sont comptés à l'heure de Paris.
-      const debut = new Date(Date.UTC(annee, mois, 1) - 86400000).toISOString();
-      const fin = new Date(Date.UTC(annee, mois + 1, 1) + 86400000).toISOString();
-      cache.set(k, await app.api.planningGlobal(debut, fin).catch(() => null));
+      const debut = new Date(versDate(lundi).getTime() - 86400000).toISOString();
+      const fin = new Date(versDate(lundi).getTime() + 8 * 86400000).toISOString();
+      cache.set(lundi, await app.api.planningGlobal(debut, fin).catch(() => null));
     }
-    const liste = cache.get(k);
-    parJour = new Map();
-    for (const e of liste || []) {
-      const j = cleJour(e.debut);
-      if (!parJour.has(j)) parJour.set(j, []);
-      parJour.get(j).push(e);
-    }
-    return liste;
+    return cache.get(lundi);
   }
 
   function dessiner(liste) {
-    const premier = (new Date(Date.UTC(annee, mois, 1)).getUTCDay() + 6) % 7; // lundi = 0
-    const nbJours = new Date(Date.UTC(annee, mois + 1, 0)).getUTCDate();
-    const aujourdhui = cleJour(new Date());
-    const cases = [];
-    for (let i = 0; i < premier; i++) cases.push(null);
-    for (let j = 1; j <= nbJours; j++) cases.push(j);
-    const duJour = parJour.get(choisi) || [];
+    const jours = Array.from({ length: 7 }, (_, i) => ajouter(lundi, i));
+    const dimanche = jours[6];
+    const visibles = (liste || []).filter(
+      (e) => !estEnLigne(e.salle) && jours.includes(cleJour(e.debut)) && (!filtre || (e.promos || []).includes(filtre))
+    );
+    const salles = sallesDeLaSemaine(visibles);
+    const du = (jour, salle) => visibles.filter((e) => cleJour(e.debut) === jour && (salle == null || salleDe(e) === salle));
+    const memeMois = moisCourt(lundi) === moisCourt(dimanche);
+    const debutSem = `${numero(lundi)}${memeMois ? '' : ' ' + moisCourt(lundi)}`;
+    const finSem = `${numero(dimanche)} ${moisCourt(dimanche)}`;
+    const nomSalle = (s) => {
+      const m = s.match(/^(.*?)\s+(Sainte-Cécile)$/);
+      return m ? html`${m[1]}<small>${m[2]}</small>` : s;
+    };
+
     zone.innerHTML = String(html`
-      <div class="cal-haut">
-        <button class="btn-icone" data-cal="prec" aria-label="Mois précédent">‹</button>
-        <strong>${MOIS[mois]} ${annee}</strong>
-        <button class="btn-icone" data-cal="suiv" aria-label="Mois suivant">›</button>
+      <div class="ps-haut">
+        <strong class="ps-titre"><span class="ps-long">Semaine du </span>${debutSem}<span class="ps-long"> au </span><span class="ps-court"> – </span>${finSem}</strong>
+        <div class="ps-nav">
+          ${lundi !== lundiDe(aujourdhui) ? html`<button class="ps-auj" data-ps="auj">Cette semaine</button>` : ''}
+          <button class="btn-icone" data-ps="prec" aria-label="Semaine précédente">‹</button>
+          <button class="btn-icone" data-ps="suiv" aria-label="Semaine suivante">›</button>
+        </div>
+      </div>
+      <div class="ps-filtres" role="group" aria-label="Filtrer par promo">
+        <button class="ps-f${filtre ? '' : ' actif'}" data-filtre="" aria-pressed="${!filtre}">Toutes</button>
+        ${CODES_PROMOS.map((p) => html`<button class="ps-f${filtre === p ? ' actif' : ''}" data-filtre="${p}" aria-pressed="${filtre === p}" style="--c: ${couleurPromo(p)}"><i></i>${p}</button>`)}
       </div>
       ${liste === null ? html`<p class="alerte attention">Planning indisponible pour le moment.</p>` : ''}
-      <div class="cal-grille" role="grid">
-        ${JOURS.map((j) => html`<span class="cal-entete" aria-hidden="true">${j}</span>`)}
-        ${cases.map((j) => {
-          if (!j) return html`<span></span>`;
-          const k = cle(annee, mois, j);
-          const n = (parJour.get(k) || []).length;
-          return html`<button class="cal-jour${k === choisi ? ' choisi' : ''}${k === aujourdhui ? ' aujourdhui' : ''}${n ? ' occupe' : ''}" data-jour="${k}"
-            aria-label="${j} ${MOIS[mois]}${n ? `, ${n} épreuve${n > 1 ? 's' : ''}` : ''}" aria-pressed="${k === choisi}">${j}${n ? html`<span class="cal-points">${[...new Set((parJour.get(k) || []).flatMap((e) => e.promos || []))].sort().map((p) => html`<i style="background: ${couleurPromo(p)}"></i>`)}</span>` : ''}</button>`;
-        })}
+
+      <div class="ps-tableau" style="--n: ${jours.length}">
+        <span class="ps-coin"></span>
+        ${jours.map((j, i) => html`<span class="ps-jour${j === aujourdhui ? ' auj' : ''}"><small>${JOURS[i]}</small><b>${numero(j)}</b></span>`)}
+        ${salles.map((s) => html`
+          <span class="ps-salle">${icones.lieu(14)}<span>${nomSalle(s)}</span></span>
+          ${jours.map((j) => html`<span class="ps-case${j === aujourdhui ? ' auj' : ''}">${du(j, s).map((e) => bloc(e, true))}</span>`)}`)}
       </div>
-      <div class="cal-detail">
-        <p class="surtitre">${dateLongue(choisi + 'T12:00:00Z')}</p>
-        ${duJour.length
-          ? html`<ul class="cal-liste">${duJour.map(
-              (e) => html`<li class="teinte-promo" style="${stylePromo(e.promos || [])}">
-                <span class="cal-heure">${plageHoraire(e.debut, e.fin)}</span>
-                <span class="pile-mini"><strong>${e.titre}</strong>
-                  <span class="etiquettes">${etiquettesPromo(e.promos || [], e.groupes || 'tous les groupes')}</span>
-                  ${e.salle ? html`<span class="aide">${e.salle}</span>` : ''}</span>
-              </li>`
-            )}</ul>`
-          : vide('Aucune épreuve ce jour-là.')}
+      <p class="ps-legende ps-ordi"><span class="ps-libre"></span> case vide = salle libre</p>
+
+      <div class="ps-telephone">
+        <div class="ps-bande">
+          ${jours.map((j, i) => html`<button class="ps-bj${j === choisi ? ' choisi' : ''}${j === aujourdhui ? ' auj' : ''}" data-jour="${j}" aria-pressed="${j === choisi}" aria-label="${dateLongue(j + 'T12:00:00Z')}, ${du(j).length} épreuve${du(j).length > 1 ? 's' : ''}">
+            <small>${JOURS[i]}</small><b>${numero(j)}</b>
+            <span class="ps-barres">${du(j).map((e) => html`<i style="background: ${(e.promos || []).length === 1 ? couleurPromo(e.promos[0]) : '#3d4f5c'}"></i>`)}</span>
+          </button>`)}
+        </div>
+        <p class="ps-date">${dateLongue(choisi + 'T12:00:00Z')}${choisi === aujourdhui ? html` <span>· aujourd'hui</span>` : ''}</p>
+        <ul class="ps-salles">
+          ${salles.map((s) => {
+            const ev = du(choisi, s);
+            return html`<li><div class="ps-nom">${icones.lieu(14)}<strong>${s}</strong>${ev.length ? '' : html`<span class="ps-libre-t">Libre</span>`}</div>${ev.map((e) => bloc(e))}</li>`;
+          })}
+        </ul>
       </div>`);
   }
 
@@ -89,22 +142,20 @@ export function monterPlanningGlobal(el, app) {
   }
 
   zone.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-cal],[data-jour]');
+    const b = e.target.closest('[data-ps],[data-jour],[data-filtre]');
     if (!b) return;
     if (b.dataset.jour) {
       choisi = b.dataset.jour;
-      return dessiner(true);
+      return dessiner(cache.get(lundi));
     }
-    mois += b.dataset.cal === 'suiv' ? 1 : -1;
-    if (mois < 0) (mois = 11), annee--;
-    if (mois > 11) (mois = 0), annee++;
-    // Premier jour avec une épreuve du mois affiché, sinon le 1er.
-    rafraichir().then(() => {
-      const prefixe = cle(annee, mois, 1).slice(0, 8);
-      const jours = [...parJour.keys()].filter((k) => k.startsWith(prefixe)).sort();
-      choisi = prefixe === cleJour(new Date()).slice(0, 8) ? cleJour(new Date()) : jours[0] || cle(annee, mois, 1);
-      dessiner(cache.get(`${annee}-${mois}`));
-    });
+    if (b.dataset.filtre !== undefined) {
+      filtre = b.dataset.filtre || null;
+      return dessiner(cache.get(lundi));
+    }
+    const action = b.dataset.ps;
+    lundi = action === 'auj' ? lundiDe(aujourdhui) : ajouter(lundi, action === 'suiv' ? 7 : -7);
+    choisi = lundi === lundiDe(aujourdhui) ? aujourdhui : lundi;
+    rafraichir();
   });
   rafraichir();
 }

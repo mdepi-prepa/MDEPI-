@@ -202,7 +202,6 @@ a.carte, a.ligne-info, a.ligne-doc { transition: border-color var(--transition),
 .titre-promo .aide { font: 400 13px/1.3 var(--texte); color: var(--encre-3); }
 .puce-promo { width: 10px; height: 10px; border-radius: 50%; background: var(--c); align-self: center; }
 .tableau-suivi td:nth-child(n+2) { white-space: nowrap; }
-.cal-liste li.teinte-promo { padding-left: 10px; border-radius: 0; }
 .puce { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--bord); background: var(--carte); font-size: 13px; cursor: pointer; }
 .croix { border: none; background: none; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; color: var(--encre-3); min-width: 24px; min-height: 24px; }
 .alerte { display: block; background: var(--orange-fond); color: var(--orange); border-radius: 12px; padding: 11px 14px; font-size: 13px; line-height: 1.4; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
@@ -726,29 +725,6 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 
 /* Accueil › Planning global (calendrier des épreuves de tous les groupes) */
 .calendrier { display: flex; flex-direction: column; gap: 12px; }
-.cal-haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cal-haut strong { font-size: 15px; }
-.cal-haut .btn-icone { font-size: 20px; line-height: 1; }
-.cal-grille { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.cal-entete { text-align: center; font-size: 11px; font-weight: 600; color: var(--encre-3); padding-bottom: 2px; }
-.cal-jour {
-  position: relative; aspect-ratio: 1 / 1; min-height: 36px; border: 1px solid transparent; border-radius: 10px;
-  background: none; font: inherit; font-size: 13px; color: var(--encre); cursor: pointer; transition: background var(--transition);
-  display: flex; align-items: center; justify-content: center;
-}
-.cal-jour:hover { background: var(--bord-2); }
-.cal-jour.occupe { background: var(--bord-2); font-weight: 600; }
-.cal-jour.aujourdhui { border-color: var(--encre); }
-.cal-jour.choisi { background: var(--encre); color: #fff; }
-.cal-points { position: absolute; bottom: 4px; left: 0; right: 0; display: flex; justify-content: center; gap: 2px; }
-.cal-points i { width: 6px; height: 6px; border-radius: 50%; }
-.cal-jour.choisi .cal-points i { box-shadow: 0 0 0 1.5px #fff; }
-.cal-detail { border-top: 1px solid var(--bord-2); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-.cal-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.cal-liste li { display: flex; gap: 12px; padding: 8px 0; align-items: baseline; }
-.cal-liste li + li { border-top: 1px solid var(--bord-2); }
-.cal-heure { flex: none; width: 92px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (min-width: 900px) { .cal-jour { aspect-ratio: auto; height: 44px; } }
 
 /* ---------- EDN Tracker (suivi des items) ---------- */
 .segments-4 { grid-template-columns: repeat(4, 1fr); }
@@ -982,3 +958,62 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 }
 .actions-zones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; }
 .actions-zones .champ-mini input { width: 110px; }
+
+/* ---------- Accueil › Planning global : semaine par salle ---------- */
+.planning-salles { display: flex; flex-direction: column; gap: 12px; }
+.ps-haut { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ps-titre { font: 600 17px/1.2 var(--titres); color: var(--titre); }
+.ps-nav { display: flex; gap: 6px; align-items: center; flex: none; }
+.ps-nav .btn-icone { font-size: 18px; line-height: 1; width: 34px; height: 34px; }
+.ps-auj { border: 1px solid var(--bord); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--petrole); cursor: pointer; }
+.ps-filtres { display: flex; gap: 6px; flex-wrap: wrap; }
+.ps-f { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--bord); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--encre-2); cursor: pointer; }
+.ps-f i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.ps-f.actif { background: var(--petrole); border-color: var(--petrole); color: #fff; }
+.ps-f.actif i { box-shadow: 0 0 0 1.5px #fff; }
+.ps-bloc { border-radius: 8px; padding: 5px 7px; background: color-mix(in srgb, var(--c) 11%, #fff); border-left: 3px solid var(--c); display: flex; flex-direction: column; font-size: 11px; line-height: 1.3; }
+.ps-bloc strong { font-size: 12px; color: var(--encre); line-height: 1.25; }
+.ps-heure { color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.ps-promo { color: var(--c); font-weight: 600; }
+/* Ordinateur : tableau salles × jours */
+.ps-tableau { display: grid; grid-template-columns: 96px repeat(var(--n), minmax(0, 1fr)); border: 1px solid var(--bord-2); border-radius: 12px; overflow: hidden; }
+.ps-tableau > span { border-right: 1px solid var(--bord-2); border-bottom: 1px solid var(--bord-2); min-width: 0; }
+.ps-coin, .ps-jour { background: #f4f8fa; }
+.ps-jour { display: flex; flex-direction: column; align-items: center; padding: 8px 0; line-height: 1.15; }
+.ps-jour small { font-size: 11px; color: var(--encre-3); font-weight: 600; text-transform: uppercase; }
+.ps-jour b { font: 600 17px var(--titres); color: var(--titre); }
+.ps-jour.auj { background: var(--petrole); }
+.ps-jour.auj small, .ps-jour.auj b { color: #fff; }
+.ps-salle { display: flex; gap: 6px; padding: 10px 8px; font-size: 12px; font-weight: 600; color: var(--titre); background: #fbfdfe; overflow-wrap: anywhere; }
+.ps-salle svg { flex: none; margin-top: 2px; color: var(--petrole); }
+.ps-salle small { display: block; font-weight: 400; color: var(--encre-3); font-size: 11px; }
+.ps-case { padding: 4px; min-height: 64px; display: flex; flex-direction: column; gap: 4px; }
+.ps-case.auj { background: color-mix(in srgb, var(--turquoise) 10%, #fff); }
+.ps-legende { font-size: 12px; color: var(--encre-3); display: flex; align-items: center; gap: 6px; margin-top: -4px; }
+.ps-libre { width: 14px; height: 10px; border: 1px dashed var(--bord); border-radius: 3px; display: inline-block; }
+/* Téléphone : bande des 7 jours puis les salles du jour choisi */
+.ps-bande { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+.ps-bj { border: 1px solid var(--bord-2); background: #f4f8fa; border-radius: 10px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.ps-bj small { font-size: 10px; color: var(--encre-3); font-weight: 600; text-transform: uppercase; }
+.ps-bj b { font: 600 16px var(--titres); color: var(--titre); }
+.ps-bj.auj:not(.choisi) { border-color: var(--petrole); }
+.ps-barres { display: flex; flex-direction: column; gap: 2px; width: 60%; min-height: 4px; }
+.ps-barres i { display: block; height: 4px; border-radius: 2px; }
+.ps-bj.choisi { background: var(--petrole); border-color: var(--petrole); box-shadow: 0 0 0 3px rgba(95, 207, 200, 0.45); }
+.ps-bj.choisi small, .ps-bj.choisi b { color: #fff; }
+.ps-bj.choisi .ps-barres i { box-shadow: 0 0 0 1px #fff; }
+.ps-date { font: 600 15px var(--titres); color: var(--titre); margin-bottom: 4px; }
+.ps-date span { font: 500 13px var(--texte); color: var(--encre-3); }
+.ps-salles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ps-salles li { padding: 10px 0; border-top: 1px solid var(--bord-2); display: flex; flex-direction: column; gap: 6px; }
+.ps-nom { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--titre); }
+.ps-nom svg { flex: none; color: var(--petrole); }
+.ps-libre-t { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--juste); background: var(--juste-fond); padding: 2px 8px; border-radius: 999px; }
+.ps-salles .ps-bloc { font-size: 12px; padding: 7px 10px; }
+.ps-salles .ps-bloc strong { font-size: 14px; }
+@media (max-width: 719px) {
+  .ps-tableau, .ps-ordi { display: none; }
+  .ps-long { display: none; }
+  .ps-titre { font-size: 16px; }
+}
+@media (min-width: 720px) { .ps-telephone, .ps-court { display: none; } }

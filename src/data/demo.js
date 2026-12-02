@@ -131,6 +131,11 @@ function donneesInitiales() {
     }),
     s('Sémiologie cardiaque', 'Cardiologie', jour(3, 18, 30), jour(3, 20, 30), '90 rue Sainte-Cécile', { promos: ['D1'] }),
     s('Gynécologie : grossesse extra-utérine', 'Gynécologie Obstétrique', jour(2, 18, 30), jour(2, 21, 30), '94 rue Sainte-Cécile', { promos: ['D4'] }),
+    // Épreuves des autres promos : remplissent le Planning global (salles occupées).
+    s('Conf Réa', 'Réanimation', jour(0, 18, 45), jour(0, 20, 15), '90 rue Sainte-Cécile', { epreuve: true, zoom_url: null, promos: ['D3'], groupes: [] }),
+    s('Conf Neuro 1', 'Neurologie', jour(1, 18, 45), jour(1, 20, 15), '90 rue Sainte-Cécile', { epreuve: true, zoom_url: null, promos: ['D3'], groupes: ['grp-d3-1'] }),
+    s('Conf Gynéco 1', 'Gynécologie Obstétrique', jour(2, 18, 30), jour(2, 20, 0), '106 rue Sainte-Cécile', { epreuve: true, zoom_url: null, promos: ['D4'] }),
+    s('CCB n°1 · examen blanc', 'Toutes matières', jour(3, 9), jour(3, 12), '106 rue Sainte-Cécile', { epreuve: true, zoom_url: null, promos: ['D1'] }),
     // QCM rangés directement dans Entraînement (hors planning).
     s("QCM d'entraînement · cholestase", 'Gastro-entérologie', jour(-4, 8), jour(-4, 10), 'En ligne', { epreuve: true, zoom_url: null, categorie: 'entrainement' }),
     s('QCM coaching · méthode des DP', 'Transversale', jour(-1, 8), jour(-1, 10), 'En ligne', { epreuve: true, zoom_url: null, categorie: 'coaching' }),
