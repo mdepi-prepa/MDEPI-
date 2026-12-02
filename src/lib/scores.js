@@ -490,7 +490,7 @@ export const JALONS_GROSSESSE = [
   ['HGPO 75 g si facteurs de risque de diabète gestationnel', 168, 196],
   ['RAI et prévention anti-D si Rhésus négatif (28 SA)', 196, 196],
   ['Échographie du 3e trimestre (croissance, placenta, présentation)', 210, 245],
-  ['Prélèvement vaginal (streptocoque B)', 238, 258],
+  ['Prélèvement vaginal (streptocoque B)', 238, 266],
   ['À terme (37 SA)', 259, null],
   ['Terme prévu (41 SA)', 287, 287],
 ];
