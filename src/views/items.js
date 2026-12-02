@@ -37,6 +37,16 @@ const onglets = (actif) => html`<div class="segments segments-3" role="tablist">
   ${ONGLETS.map(([c, l, h]) => html`<a role="tab" href="${h}" class="segment${actif === c ? ' actif' : ''}" aria-selected="${actif === c}">${l}</a>`)}
 </div>`;
 
+// Lien vers RéfEDN (journal de veille des référentiels des collèges :
+// nouvelles éditions, annonces, reports, corrections). Ouvre un nouvel onglet.
+export const URL_REFEDN = 'https://refedn.vercel.app/#/nouveautes';
+const lienRefEdn = () => html`<a class="carte lien-refedn" href="${URL_REFEDN}" target="_blank" rel="noopener noreferrer">
+  <span class="lien-refedn-icone">${icones.livre(20)}</span>
+  <span class="lien-refedn-texte"><strong>Nouveautés des référentiels des collèges</strong>
+    <span class="aide">Nouvelles éditions, annonces et corrections · RéfEDN</span></span>
+  <span class="lien-refedn-fleche">${icones.externe(16)}<span class="sr">(s'ouvre dans un nouvel onglet)</span></span>
+</a>`;
+
 const lienItem = (cle) => `#/item/${encodeURIComponent(cle)}`;
 const lienMatiere = (m) => `#/items/matiere/${encodeURIComponent(m)}`;
 
@@ -146,6 +156,7 @@ export async function vueItems(app) {
     html: html`<div class="page">
       ${enTete('EDN Tracker', app.profil)}
       ${onglets('jour')}
+      ${lienRefEdn()}
       ${rien
         ? html`<section class="carte pile-petite"><strong>Commencez par planifier vos premières révisions</strong>
             <p class="aide">Ouvrez une matière, touchez un item et choisissez le jour de sa J0. L'app programmera ensuite la J7 et la J30 toute seule.</p>
@@ -223,6 +234,7 @@ export async function vueItemsMatieres(app) {
     html: html`<div class="page">
       ${enTete('EDN Tracker', app.profil)}
       ${onglets('matieres')}
+      ${lienRefEdn()}
       <p class="aide">${vus} items sur ${uniques.length} révisés au moins une fois. Barre foncée : J0 faites ; claire : planifiées.</p>
       <div class="grille-matieres">
       ${matieres.map(([m, liste]) => {
@@ -312,6 +324,7 @@ export async function vueItemsChercher(app) {
     html: html`<div class="page">
       ${enTete('EDN Tracker', app.profil)}
       ${onglets('chercher')}
+      ${lienRefEdn()}
       <label class="champ"><span class="sr">Chercher un item</span>
         <input type="search" data-q placeholder="Numéro ou nom, ex. 339 ou asthme" autocomplete="off"></label>
       <div data-resultats><p class="aide">Tapez un numéro d'item, un mot du titre ou une matière.</p></div>
