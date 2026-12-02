@@ -1,7 +1,7 @@
 // Onglet Stages : synthèse des avis et calcul des scores médicaux.
 import { describe, it, expect } from 'vitest';
 import { rappelEvaluation, syntheseAvis, libelleDateAvis, comparerDates, verifierAvis, listePourPromo, avisParService } from '../src/lib/stages.js';
-import { SCORES, trouverScore, calculerScore, interpreterScore, maximumScore } from '../src/lib/scores.js';
+import { SCORES, trouverScore, calculerScore, interpreterScore, maximumScore, calculerQTc, interpreterQTc, formuleRetenue, calculerGrossesse, interpreterGrossesse } from '../src/lib/scores.js';
 import { STAGES_DEMO } from '../src/data/demo-stages.js';
 
 describe('évaluations de stage', () => {
@@ -71,6 +71,7 @@ describe('scores médicaux', () => {
   it('identifiants uniques, critères bien formés', () => {
     expect(new Set(SCORES.map((s) => s.id)).size).toBe(SCORES.length);
     for (const s of SCORES) {
+      if (s.calcul) continue; // calculateurs à saisie (QTc, grossesse)
       expect(s.criteres.length).toBeGreaterThan(0);
       expect(s.interpreter || s.paliers?.length).toBeTruthy();
     }
@@ -108,5 +109,60 @@ describe('scores médicaux', () => {
     expect(interpreterScore(s, 5)[1]).toMatch(/Classe A/);
     expect(interpreterScore(s, 9)[1]).toMatch(/Classe B/);
     expect(interpreterScore(s, 10)[1]).toMatch(/Classe C/);
+  });
+  it('QTc : quatre formules, FC ou RR', () => {
+    // FC 60 : RR = 1 s, toutes les formules rendent le QT mesuré.
+    expect(calculerQTc({ qt: 400, fc: 60 })).toEqual({ fc: 60, rr: 1000, bazett: 400, fridericia: 400, framingham: 400, hodges: 400 });
+    // FC 100 : RR = 0,6 s.
+    const r = calculerQTc({ qt: 360, fc: 100 });
+    expect(r.bazett).toBe(465); // 360 / √0,6
+    expect(r.fridericia).toBe(427); // 360 / ∛0,6
+    expect(r.framingham).toBe(422); // 360 + 154 × 0,4
+    expect(r.hodges).toBe(430); // 360 + 1,75 × 40
+    expect(calculerQTc({ qt: 360, rr: 600 })).toEqual(r);
+    expect(calculerQTc({ qt: 400, fc: '' , rr: '' })).toBeNull();
+    expect(calculerQTc({ qt: 50, fc: 60 })).toBeNull();
+    expect(calculerQTc({ qt: 400, fc: 400 })).toBeNull();
+  });
+  it('QTc : Bazett entre 60 et 90 /min, Fridericia ailleurs ; seuils homme/femme', () => {
+    expect(formuleRetenue(calculerQTc({ qt: 400, fc: 75 }))).toBe('bazett');
+    expect(formuleRetenue(calculerQTc({ qt: 360, fc: 100 }))).toBe('fridericia');
+    expect(formuleRetenue(calculerQTc({ qt: 440, fc: 50 }))).toBe('fridericia');
+    expect(interpreterQTc(455, 'h')[0]).toBe('moyen');
+    expect(interpreterQTc(455, 'f')[0]).toBe('ok');
+    expect(interpreterQTc(470, 'f')[0]).toBe('moyen');
+    expect(interpreterQTc(500)[0]).toBe('grave');
+    expect(interpreterQTc(330)[0]).toBe('moyen');
+    expect(interpreterQTc(420)[0]).toBeNull();
+  });
+  it('Grossesse : terme à 41 SA, cycle, échographie', () => {
+    const g = calculerGrossesse({ ddr: '2026-01-01', jour: '2026-03-12' });
+    expect(g.debut).toBe('2026-01-15');
+    expect(g.terme).toBe('2026-10-15'); // DDR + 287 j
+    expect(g.sa).toEqual({ semaines: 10, jours: 0 });
+    expect(g.congeDebut).toBe('2026-09-03');
+    // Cycle de 32 jours : tout est décalé de 4 jours.
+    const g32 = calculerGrossesse({ ddr: '2026-01-01', cycle: 32, jour: '2026-03-12' });
+    expect(g32.debut).toBe('2026-01-19');
+    expect(g32.sa).toEqual({ semaines: 9, jours: 3 });
+    // Datation échographique.
+    expect(calculerGrossesse({ debut: '2026-01-15', jour: '2026-03-12' }).terme).toBe('2026-10-15');
+    // Passage d'année bissextile et dates invalides.
+    expect(calculerGrossesse({ ddr: '2027-06-01', jour: '2027-06-01' }).terme).toBe('2028-03-14');
+    expect(calculerGrossesse({ ddr: '2026-02-30', jour: '2026-03-12' })).toBeNull();
+    expect(calculerGrossesse({ ddr: '', jour: '2026-03-12' })).toBeNull();
+    expect(calculerGrossesse({ ddr: '2026-01-01', cycle: 60, jour: '2026-03-12' })).toBeNull();
+  });
+  it('Grossesse : jalons et interprétation', () => {
+    const g = calculerGrossesse({ ddr: '2026-01-01', jour: '2026-03-21' }); // 11 SA + 2 j
+    const t1 = g.jalons[0];
+    expect([t1.du, t1.au, t1.etat]).toEqual(['2026-03-19', '2026-04-08', 'encours']);
+    expect(g.jalons.find((j) => j.libelle.startsWith('Échographie du 2e')).etat).toBe('avenir');
+    expect(interpreterGrossesse(77)[1]).toMatch(/1er trimestre/);
+    expect(interpreterGrossesse(200)[1]).toMatch(/3e trimestre/);
+    expect(interpreterGrossesse(259)[0]).toBe('ok');
+    expect(interpreterGrossesse(287)[0]).toBe('moyen');
+    expect(interpreterGrossesse(294)[0]).toBe('grave');
+    expect(interpreterGrossesse(-1)[0]).toBeNull();
   });
 });

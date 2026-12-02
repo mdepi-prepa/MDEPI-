@@ -13,7 +13,7 @@ import {
   grouperPostes, noteAffichee, niveauNote, verifierAvis, texteRecherche, sansAccents, comparerDates, rappelEvaluation,
 } from '../lib/stages.js';
 import { jourLocal } from '../lib/items.js';
-import { SCORES, SPECIALITES_SCORES, trouverScore, calculerScore, interpreterScore, maximumScore } from '../lib/scores.js';
+import { SCORES, SPECIALITES_SCORES, trouverScore, calculerScore, interpreterScore, maximumScore, calculerQTc, interpreterQTc, formuleRetenue, BORNES_QTC, calculerGrossesse, interpreterGrossesse } from '../lib/scores.js';
 
 const ONGLETS = [
   ['evaluation', 'Évaluation de stage', '#/stages'],
@@ -403,9 +403,9 @@ export async function vueScores(app) {
     html: html`<div class="page page-stages">
       ${enTete('Stages', app.profil)}
       ${segments('scores')}
-      <p class="aide">${SCORES.length} fiches récap, avec le calcul en direct : cochez les critères, le score et sa conduite à tenir s'affichent.</p>
+      <p class="aide">${SCORES.length} fiches récap, avec le calcul en direct : cochez les critères (ou saisissez les valeurs), le résultat et sa conduite à tenir s'affichent.</p>
       <label class="champ"><span class="sr">Rechercher un score</span>
-        <input type="search" data-recherche placeholder="Rechercher (ex. embolie, cirrhose, Glasgow)" autocomplete="off"></label>
+        <input type="search" data-recherche placeholder="Rechercher (ex. embolie, cirrhose, QT)" autocomplete="off"></label>
       <div class="grille-scores">
         ${groupes.map(
           ([sp, l]) => html`<section class="pile-petite" data-specialite>
@@ -422,6 +422,8 @@ export async function vueScores(app) {
 export async function vueScore(app, { id }) {
   const s = trouverScore(id);
   if (!s) return { html: html`<div class="page">${enTete('Score', null, '#/stages/scores')}${vide('Score introuvable.')}</div>` };
+  if (s.calcul === 'qtc') return vueQTc(s);
+  if (s.calcul === 'grossesse') return vueGrossesse(s);
   const max = maximumScore(s);
 
   const critere = (cr) =>
@@ -484,3 +486,203 @@ export async function vueScore(app, { id }) {
   };
 }
 
+
+// Calculateur du QT corrigé : saisie de valeurs au lieu de critères à cocher.
+const FORMULES_QTC = [
+  ['bazett', 'Bazett', 'QT / √RR'],
+  ['fridericia', 'Fridericia', 'QT / ∛RR'],
+  ['framingham', 'Framingham', 'QT + 154 × (1 − RR)'],
+  ['hodges', 'Hodges', 'QT + 1,75 × (FC − 60)'],
+];
+
+function vueQTc(s) {
+  const nombre = (nom, libelle, unite, [min, max], aide = '') => html`<label class="champ champ-mesure">
+      <span>${libelle}${aide ? html` <small>${aide}</small>` : ''}</span>
+      <span class="saisie-unite"><input type="number" name="${nom}" inputmode="numeric" min="${min}" max="${max}" step="1" autocomplete="off"><span>${unite}</span></span>
+    </label>`;
+
+  function monter(el) {
+    const f = el.querySelector('form');
+    const res = el.querySelector('[data-resultat]');
+    const maj = () => {
+      const mode = f.querySelector('[name="mode"]:checked').value;
+      f.querySelector('[data-mode="fc"]').hidden = mode !== 'fc';
+      f.querySelector('[data-mode="rr"]').hidden = mode !== 'rr';
+      const sexe = f.querySelector('[name="sexe"]:checked')?.value;
+      const qt = f.elements.qt.value;
+      const v = f.elements[mode].value;
+      const r = qt && v ? calculerQTc(mode === 'fc' ? { qt, fc: v } : { qt, rr: v }) : null;
+      const tableau = el.querySelector('[data-formules]');
+      if (!r) {
+        res.className = 'resultat-score attente';
+        res.querySelector('[data-total]').textContent = '–';
+        res.querySelector('[data-formule]').textContent = '';
+        res.querySelector('[data-texte]').textContent = qt && v
+          ? `Valeur hors limites : QT entre ${BORNES_QTC.qt[0]} et ${BORNES_QTC.qt[1]} ms, FC entre ${BORNES_QTC.fc[0]} et ${BORNES_QTC.fc[1]} /min, RR entre ${BORNES_QTC.rr[0]} et ${BORNES_QTC.rr[1]} ms.`
+          : 'Saisissez le QT et la fréquence cardiaque (ou le RR).';
+        for (const td of tableau.querySelectorAll('[data-val]')) td.textContent = '–';
+        for (const tr of tableau.querySelectorAll('tr[data-f]')) tr.classList.remove('retenue');
+        el.querySelector('[data-conversion]').textContent = '';
+        return;
+      }
+      const cle = formuleRetenue(r);
+      const [niveau, texte] = interpreterQTc(r[cle], sexe);
+      res.className = `resultat-score ${niveau || 'attente'}`;
+      res.querySelector('[data-total]').textContent = r[cle];
+      res.querySelector('[data-formule]').textContent = cle === 'bazett' ? 'ms · Bazett' : `ms · Fridericia (FC ${r.fc < 60 ? '< 60' : '> 90'} /min)`;
+      res.querySelector('[data-texte]').textContent = texte;
+      for (const tr of tableau.querySelectorAll('tr[data-f]')) {
+        tr.classList.toggle('retenue', tr.dataset.f === cle);
+        tr.querySelector('[data-val]').textContent = `${r[tr.dataset.f]} ms`;
+      }
+      el.querySelector('[data-conversion]').textContent = mode === 'fc' ? `soit RR = ${r.rr} ms` : `soit FC = ${r.fc} /min`;
+    };
+    f.addEventListener('submit', (e) => e.preventDefault());
+    f.addEventListener('input', maj);
+    f.addEventListener('change', maj);
+    el.querySelector('[data-raz]').addEventListener('click', () => {
+      f.reset();
+      maj();
+    });
+    maj();
+  }
+
+  return {
+    monter,
+    titre: `${s.nom} – Scores`,
+    html: html`<div class="page page-stages page-score">
+      ${enTete(s.nom, null, '#/stages/scores')}
+      <p class="sous-titre-stage"><span class="etiquette">${s.specialite}</span> ${s.usage}</p>
+      <div class="colonnes-score">
+        <div class="resultat-score attente" data-resultat aria-live="polite">
+          <span class="total-score"><span data-total>–</span><small data-formule></small></span>
+          <span data-texte></span>
+        </div>
+        <form class="carte pile-petite calcul-score calcul-qtc">
+          ${nombre('qt', 'QT mesuré', 'ms', BORNES_QTC.qt, 'du début du QRS à la fin de T')}
+          <fieldset class="critere-choix"><legend>Fréquence</legend>
+            <label class="choix-pilule"><input type="radio" name="mode" value="fc" checked><span>Fréquence cardiaque</span></label>
+            <label class="choix-pilule"><input type="radio" name="mode" value="rr"><span>Intervalle RR</span></label>
+          </fieldset>
+          <div data-mode="fc">${nombre('fc', 'Fréquence cardiaque', '/min', BORNES_QTC.fc)}</div>
+          <div data-mode="rr" hidden>${nombre('rr', 'Intervalle RR', 'ms', BORNES_QTC.rr, '1 grand carreau = 200 ms à 25 mm/s')}</div>
+          <p class="aide" data-conversion></p>
+          <fieldset class="critere-choix"><legend>Sexe <small>(les seuils diffèrent)</small></legend>
+            <label class="choix-pilule"><input type="radio" name="sexe" value="h"><span>Homme</span></label>
+            <label class="choix-pilule"><input type="radio" name="sexe" value="f"><span>Femme</span></label>
+          </fieldset>
+          <table class="tableau-qtc" data-formules>
+            <caption class="surtitre">QTC SELON LA FORMULE</caption>
+            <tbody>${FORMULES_QTC.map(([cle, nom, formule]) => html`<tr data-f="${cle}"><th scope="row">${nom}<small>${formule}</small></th><td data-val>–</td></tr>`)}</tbody>
+          </table>
+        </form>
+        <div class="pile-petite colonne-resultat">
+          <button type="button" class="btn contour" data-raz>Tout effacer</button>
+          <div class="carte pile-petite"><h2 class="surtitre">À RETENIR</h2><ul class="liste-simple">${s.retenir.map((t) => html`<li>${t}</li>`)}</ul></div>
+          <p class="aide">Fiche de révision MDEPi, d'après les référentiels des collèges. RR en secondes dans les formules. En cas de doute, le référentiel fait foi.</p>
+        </div>
+      </div>
+    </div>`,
+  };
+}
+
+// Calendrier de grossesse : dates saisies, âge gestationnel et dates clés.
+const fDateG = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const dateG = (iso) => fDateG.format(new Date(`${iso}T12:00:00`));
+const periodeG = (j) => (j.du && j.du === j.au ? `le ${dateG(j.du)}` : j.du && j.au ? `du ${dateG(j.du)} au ${dateG(j.au)}` : j.au ? `avant le ${dateG(j.au)}` : `à partir du ${dateG(j.du)}`);
+
+function vueGrossesse(s) {
+  const champDate = (nom, libelle, aide = '', valeur = '') => html`<label class="champ champ-mesure">
+      <span>${libelle}${aide ? html` <small>${aide}</small>` : ''}</span>
+      <span class="saisie-unite"><input type="date" name="${nom}" value="${valeur}"></span>
+    </label>`;
+
+  function monter(el) {
+    const f = el.querySelector('form');
+    const res = el.querySelector('[data-resultat]');
+    const zone = el.querySelector('[data-dates]');
+    const maj = () => {
+      const mode = f.querySelector('[name="mode"]:checked').value;
+      f.querySelector('[data-mode="ddr"]').hidden = mode !== 'ddr';
+      f.querySelector('[data-mode="debut"]').hidden = mode !== 'debut';
+      const r = calculerGrossesse({
+        ddr: mode === 'ddr' ? f.elements.ddr.value : null,
+        cycle: f.elements.cycle.value,
+        debut: mode === 'debut' ? f.elements.debut.value : null,
+        jour: f.elements.jour.value,
+      });
+      if (!r) {
+        res.className = 'resultat-score attente';
+        res.querySelector('[data-total]').textContent = '–';
+        res.querySelector('[data-formule]').textContent = '';
+        res.querySelector('[data-texte]').textContent = mode === 'ddr'
+          ? 'Saisissez la date des dernières règles (cycle entre 20 et 45 jours).'
+          : 'Saisissez la date de début de grossesse donnée par l’échographie.';
+        zone.hidden = true;
+        return;
+      }
+      const [niveau, texte] = interpreterGrossesse(r.joursAmenorrhee);
+      res.className = `resultat-score ${niveau || 'attente'}`;
+      res.querySelector('[data-total]').textContent = r.sa ? `${r.sa.semaines} SA${r.sa.jours ? ` + ${r.sa.jours} j` : ''}` : '–';
+      res.querySelector('[data-formule]').textContent = '';
+      const sg = r.joursAmenorrhee >= 14 ? Math.floor((r.joursAmenorrhee - 14) / 7) : null;
+      res.querySelector('[data-texte]').textContent = sg != null ? `Soit ${sg} semaine${sg > 1 ? 's' : ''} de grossesse · ${texte}` : texte;
+      zone.hidden = false;
+      zone.querySelector('[data-cles]').innerHTML = html`
+        <tr><th scope="row">Début de grossesse</th><td>${dateG(r.debut)}</td></tr>
+        ${mode === 'debut' ? html`<tr><th scope="row">Dernières règles théoriques</th><td>${dateG(r.ddrTheorique)}</td></tr>` : ''}
+        <tr class="retenue"><th scope="row">Terme prévu (41 SA)</th><td>${dateG(r.terme)}</td></tr>
+        <tr><th scope="row">Congé maternité<small>1er ou 2e enfant : 6 semaines avant, 10 après</small></th><td>du ${dateG(r.congeDebut)}<br>au ${dateG(r.congeFin)}</td></tr>`;
+      zone.querySelector('[data-jalons]').innerHTML = html`${r.jalons.map(
+        (j) => html`<li class="jalon ${j.etat}"><span class="jalon-point" aria-hidden="true"></span><span class="jalon-corps"><b>${j.libelle}</b><span>${periodeG(j)}${j.etat === 'encours' ? ' · maintenant' : j.etat === 'passe' ? ' · passé' : ''}</span></span></li>`
+      )}`;
+    };
+    f.addEventListener('submit', (e) => e.preventDefault());
+    f.addEventListener('input', maj);
+    f.addEventListener('change', maj);
+    el.querySelector('[data-raz]').addEventListener('click', () => {
+      f.reset();
+      f.elements.jour.value = jourLocal();
+      maj();
+    });
+    maj();
+  }
+
+  return {
+    monter,
+    titre: `${s.nom} – Scores`,
+    html: html`<div class="page page-stages page-score">
+      ${enTete(s.nom, null, '#/stages/scores')}
+      <p class="sous-titre-stage"><span class="etiquette">${s.specialite}</span> ${s.usage}</p>
+      <div class="colonnes-score">
+        <div class="resultat-score attente" data-resultat aria-live="polite">
+          <span class="total-score"><span data-total>–</span><small data-formule></small></span>
+          <span data-texte></span>
+        </div>
+        <form class="carte pile-petite calcul-score calcul-qtc">
+          <fieldset class="critere-choix"><legend>Calculer à partir de</legend>
+            <label class="choix-pilule"><input type="radio" name="mode" value="ddr" checked><span>Dernières règles</span></label>
+            <label class="choix-pilule"><input type="radio" name="mode" value="debut"><span>Échographie de datation</span></label>
+          </fieldset>
+          <div data-mode="ddr">
+            ${champDate('ddr', 'Premier jour des dernières règles')}
+            <label class="champ champ-mesure"><span>Durée habituelle du cycle</span>
+              <span class="saisie-unite"><input type="number" name="cycle" inputmode="numeric" min="20" max="45" step="1" value="28"><span>jours</span></span></label>
+          </div>
+          <div data-mode="debut" hidden>${champDate('debut', 'Date de début de grossesse', 'donnée par l’échographie du 1er trimestre')}</div>
+          ${champDate('jour', 'Date du calcul', '(aujourd’hui par défaut)', jourLocal())}
+          <div class="pile-petite" data-dates hidden>
+            <table class="tableau-qtc tableau-grossesse"><caption class="surtitre">DATES CLÉS</caption><tbody data-cles></tbody></table>
+            <h2 class="surtitre">SUIVI DE LA GROSSESSE</h2>
+            <ul class="jalons" data-jalons></ul>
+          </div>
+        </form>
+        <div class="pile-petite colonne-resultat">
+          <button type="button" class="btn contour" data-raz>Tout effacer</button>
+          <div class="carte pile-petite"><h2 class="surtitre">À RETENIR</h2><ul class="liste-simple">${s.retenir.map((t) => html`<li>${t}</li>`)}</ul></div>
+          <p class="aide">Fiche de révision MDEPi, d'après les référentiels des collèges. Dates indicatives : le suivi réel suit le calendrier de la sage-femme ou de l'obstétricien.</p>
+        </div>
+      </div>
+    </div>`,
+  };
+}

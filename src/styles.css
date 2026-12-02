@@ -881,6 +881,37 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .resultat-score.grave { background: var(--faux-fond); border-color: color-mix(in srgb, var(--faux) 30%, #fff); color: var(--faux); }
 .resultat-score.ok .total-score, .resultat-score.moyen .total-score, .resultat-score.grave .total-score { color: inherit; }
 @media (max-width: 899px) { .resultat-score { padding: 10px 14px; flex-direction: row; align-items: center; gap: 12px; font-size: 13.5px; line-height: 1.35; } .resultat-score .total-score { font-size: 26px; flex: none; } }
+/* QT corrigé : saisie de valeurs */
+.champ-mesure { padding: 8px 0; font-size: 14.5px; font-weight: 600; color: var(--titre); }
+.champ-mesure small { color: var(--encre-3); font-size: 12.5px; font-weight: 400; }
+.saisie-unite { display: flex; align-items: center; gap: 10px; }
+.saisie-unite input { max-width: 160px; font-weight: 600; }
+.saisie-unite > span { color: var(--encre-3); font-size: 14px; font-weight: 500; }
+.calcul-qtc [data-conversion]:empty { display: none; }
+.calcul-qtc [data-conversion] { margin: -4px 0 4px; }
+.resultat-score .total-score [data-formule] { margin-left: 6px; }
+.tableau-qtc { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 14.5px; }
+.tableau-qtc caption { text-align: left; padding: 6px 0; }
+.tableau-qtc th, .tableau-qtc td { padding: 9px 10px; border-top: 1px solid var(--bord-2); text-align: left; }
+.tableau-qtc th { font-weight: 600; color: var(--titre); }
+.tableau-qtc th small { display: block; font-weight: 400; color: var(--encre-3); font-size: 12.5px; }
+.tableau-qtc td { text-align: right; font: 700 16px var(--titres); color: var(--titre); white-space: nowrap; }
+.tableau-qtc tr.retenue { background: color-mix(in srgb, var(--accent) 14%, #fff); }
+.tableau-qtc tr.retenue th::after { content: 'retenue'; margin-left: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--petrole); }
+.tableau-grossesse tr.retenue th::after { content: none; }
+.tableau-grossesse td { font-size: 14.5px; }
+.saisie-unite input[type=date] { max-width: 220px; }
+.jalons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.jalon { display: flex; gap: 12px; padding: 9px 2px; border-top: 1px solid var(--bord-2); font-size: 14px; }
+.jalon-point { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; border: 2px solid var(--accent); background: #fff; }
+.jalon-corps { display: flex; flex-direction: column; gap: 2px; }
+.jalon-corps b { color: var(--titre); font-weight: 600; }
+.jalon-corps span { color: var(--encre-3); font-size: 13px; }
+.jalon.encours { background: color-mix(in srgb, var(--accent) 12%, #fff); border-radius: 8px; }
+.jalon.encours .jalon-point { background: var(--accent); }
+.jalon.encours .jalon-corps span { color: var(--petrole); font-weight: 600; }
+.jalon.passe { opacity: .55; }
+.jalon.passe .jalon-point { background: var(--bord); border-color: var(--bord); }
 .rappel-stage { display: flex; gap: 12px; align-items: flex-start; background: color-mix(in srgb, var(--turquoise) 18%, #fff); border-color: color-mix(in srgb, var(--turquoise) 55%, #fff); color: var(--turquoise-texte); font-size: 14px; }
 .rappel-stage strong { font-size: 15px; color: var(--titre); }
 .rappel-stage-icone { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: var(--petrole); display: grid; place-items: center; }

@@ -39,6 +39,21 @@ export const SCORES = [
     ],
   },
   {
+    id: 'qtc',
+    nom: 'QT corrigé (QTc)',
+    specialite: 'Cardio-vasculaire',
+    usage: "Corriger le QT mesuré sur l'ECG selon la fréquence cardiaque (Bazett, Fridericia, Framingham, Hodges).",
+    calcul: 'qtc',
+    retenir: [
+      'Mesurer le QT du début du QRS à la fin de l’onde T, en D2 ou V5, sur le plus long des cycles réguliers (méthode de la tangente).',
+      'Normal : QTc < 450 ms chez l’homme, < 470 ms chez la femme. QTc ≥ 500 ms (ou + 60 ms sous traitement) = risque de torsades de pointes.',
+      'Bazett surcorrige quand la FC est rapide et sous-corrige quand elle est lente : au-delà de 90 /min ou sous 60 /min, préférer Fridericia.',
+      'QT long acquis : hypokaliémie, hypomagnésémie, hypocalcémie, médicaments (antiarythmiques, macrolides, fluoroquinolones, antipsychotiques, méthadone, ondansétron…), bradycardie.',
+      'Torsades de pointes : sulfate de magnésium IV, correction de la kaliémie, arrêt des médicaments en cause, accélérer la FC si besoin.',
+      'QTc < 340 ms : QT court, faire rechercher un syndrome du QT court (avis cardiologique).',
+    ],
+  },
+  {
     id: 'has-bled',
     nom: 'HAS-BLED',
     specialite: 'Cardio-vasculaire',
@@ -269,6 +284,20 @@ export const SCORES = [
     retenir: ['Le score MELD (bilirubine, INR, créatinine) sert à prioriser la greffe hépatique.'],
   },
   {
+    id: 'grossesse',
+    nom: 'Calendrier de grossesse',
+    specialite: 'Gynécologie et pédiatrie',
+    usage: 'Âge gestationnel (SA), date de début de grossesse, terme prévu et dates clés du suivi, à partir des dernières règles ou de la datation échographique.',
+    calcul: 'grossesse',
+    retenir: [
+      'En France, on compte en semaines d’aménorrhée (SA) depuis le 1er jour des dernières règles : SA = semaines de grossesse + 2.',
+      'Le terme est fixé à 41 SA (9 mois après le début de grossesse). La datation se fait à l’échographie du 1er trimestre (longueur cranio-caudale) : elle remplace la date des règles.',
+      'Cycle de plus ou moins 28 jours : l’ovulation, donc le début de grossesse, est décalée d’autant.',
+      'À terme de 37 SA à 41 SA + 6 j. Prématurité avant 37 SA ; terme dépassé à partir de 41 SA (surveillance rapprochée, déclenchement entre 41 et 42 SA).',
+      'Patiente Rhésus négatif : RAI et prévention anti-D à 28 SA, et après tout saignement ou traumatisme.',
+    ],
+  },
+  {
     id: 'apgar',
     nom: 'Apgar',
     specialite: 'Gynécologie et pédiatrie',
@@ -385,5 +414,124 @@ export function interpreterScore(score, total, reponses = {}) {
 
 // Bornes du score (pour l'affichage « sur … »).
 export function maximumScore(score) {
+  if (!score.criteres) return null;
   return score.criteres.reduce((s, cr) => s + (cr.type === 'case' ? Math.max(0, cr.points) : Math.max(...cr.options.map((o) => o[1]))), 0);
+}
+
+// ---------------------------------------------------------------------------
+// QT corrigé : QT mesuré (ms) + FC (/min) ou RR (ms). RR en secondes dans les
+// formules. Renvoie null si une valeur manque ou sort des bornes plausibles.
+// ---------------------------------------------------------------------------
+export const BORNES_QTC = { qt: [150, 800], fc: [20, 250], rr: [240, 3000] };
+
+const dans = (v, [min, max]) => Number.isFinite(v) && v >= min && v <= max;
+
+export function calculerQTc({ qt, fc, rr } = {}) {
+  qt = Number(qt);
+  if (!dans(qt, BORNES_QTC.qt)) return null;
+  let rrS;
+  if (fc != null && fc !== '') {
+    fc = Number(fc);
+    if (!dans(fc, BORNES_QTC.fc)) return null;
+    rrS = 60 / fc;
+  } else {
+    rr = Number(rr);
+    if (!dans(rr, BORNES_QTC.rr)) return null;
+    rrS = rr / 1000;
+    fc = 60 / rrS;
+  }
+  const r = Math.round;
+  return {
+    fc: r(fc),
+    rr: r(rrS * 1000),
+    bazett: r(qt / Math.sqrt(rrS)),
+    fridericia: r(qt / Math.cbrt(rrS)),
+    framingham: r(qt + 154 * (1 - rrS)),
+    hodges: r(qt + 1.75 * (fc - 60)),
+  };
+}
+
+// Formule retenue pour l'interprétation : Bazett entre 60 et 90 /min,
+// Fridericia en dehors (Bazett y est trop imprécis).
+export const formuleRetenue = (res) => (res.fc >= 60 && res.fc <= 90 ? 'bazett' : 'fridericia');
+
+// [niveau, texte] ; sexe 'h' ou 'f' (sans sexe, seuls les extrêmes sont lus).
+export function interpreterQTc(qtc, sexe) {
+  if (qtc >= 500) return ['grave', 'QTc ≥ 500 ms : risque de torsades de pointes. Scope, ionogramme (K⁺, Mg²⁺, Ca²⁺), arrêt des médicaments qui allongent le QT.'];
+  if (qtc < 340) return ['moyen', 'QTc < 340 ms : QT court, à confronter à la clinique (avis cardiologique).'];
+  if (sexe !== 'h' && sexe !== 'f') return [null, 'Indiquez le sexe pour interpréter le résultat.'];
+  const seuil = sexe === 'h' ? 450 : 470;
+  if (qtc >= seuil) return ['moyen', `QT long (≥ ${seuil} ms chez ${sexe === 'h' ? "l'homme" : 'la femme'}) : chercher une cause (ionogramme, médicaments) et surveiller l'ECG.`];
+  return ['ok', `QTc normal (< ${seuil} ms chez ${sexe === 'h' ? "l'homme" : 'la femme'}).`];
+}
+
+// ---------------------------------------------------------------------------
+// Calendrier de grossesse. Dates au format 'AAAA-MM-JJ', calcul en jours UTC.
+// Début de grossesse = DDR + 14 j + (cycle − 28) ; ou date donnée par
+// l'échographie de datation. Terme (France) = début + 273 j = 41 SA.
+// ---------------------------------------------------------------------------
+const JOUR = 86400000;
+const enJours = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return null;
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const d = new Date(t);
+  return d.getUTCDate() === +m[3] && d.getUTCMonth() === +m[2] - 1 ? t / JOUR : null;
+};
+const enIso = (j) => new Date(j * JOUR).toISOString().slice(0, 10);
+
+// Jalons du suivi : [libellé, début en jours d'aménorrhée, fin (ou null)].
+export const JALONS_GROSSESSE = [
+  ['Échographie du 1er trimestre (datation, clarté nucale) + dépistage combiné de la trisomie 21', 77, 97],
+  ['Déclaration de grossesse (avant la fin du 3e mois)', null, 98],
+  ['Limite légale de l’IVG', null, 112],
+  ['Échographie du 2e trimestre (morphologie)', 140, 175],
+  ['Vaccination contre la coqueluche (dTcaP)', 140, 252],
+  ['HGPO 75 g si facteurs de risque de diabète gestationnel', 168, 196],
+  ['RAI et prévention anti-D si Rhésus négatif (28 SA)', 196, 196],
+  ['Échographie du 3e trimestre (croissance, placenta, présentation)', 210, 245],
+  ['Prélèvement vaginal (streptocoque B)', 238, 258],
+  ['À terme (37 SA)', 259, null],
+  ['Terme prévu (41 SA)', 287, 287],
+];
+
+export function calculerGrossesse({ ddr, cycle = 28, debut, jour } = {}) {
+  let dg;
+  if (debut) dg = enJours(debut);
+  else {
+    const d = enJours(ddr);
+    cycle = Number(cycle) || 28;
+    if (d == null || cycle < 20 || cycle > 45) return null;
+    dg = d + 14 + (cycle - 28);
+  }
+  const auj = enJours(jour);
+  if (dg == null || auj == null) return null;
+  const ddrTheo = dg - 14; // DDR « corrigée » (cycle de 28 jours)
+  const ja = auj - ddrTheo; // jours d'aménorrhée
+  return {
+    ddrTheorique: enIso(ddrTheo),
+    debut: enIso(dg),
+    terme: enIso(dg + 273),
+    congeDebut: enIso(dg + 273 - 42), // congé prénatal : 6 semaines avant le terme (1er ou 2e enfant)
+    congeFin: enIso(dg + 273 + 70), // congé postnatal : 10 semaines
+    joursAmenorrhee: ja,
+    sa: ja >= 0 ? { semaines: Math.floor(ja / 7), jours: ja % 7 } : null,
+    jalons: JALONS_GROSSESSE.map(([libelle, du, au]) => ({
+      libelle,
+      du: du == null ? null : enIso(ddrTheo + du),
+      au: au == null ? null : enIso(ddrTheo + au),
+      etat: au != null && ja > au ? 'passe' : du == null || ja >= du ? 'encours' : 'avenir',
+    })),
+  };
+}
+
+// [niveau, texte] selon les jours d'aménorrhée.
+export function interpreterGrossesse(ja) {
+  if (ja < 0) return [null, 'La date du jour est avant les dernières règles : vérifiez les dates.'];
+  if (ja < 14) return [null, 'Avant l’ovulation théorique : pas encore de grossesse.'];
+  if (ja >= 294) return ['grave', 'Au-delà de 42 SA : grossesse prolongée, la naissance doit être organisée.'];
+  if (ja >= 287) return ['moyen', 'Terme dépassé (≥ 41 SA) : surveillance rapprochée, déclenchement à discuter avant 42 SA.'];
+  if (ja >= 259) return ['ok', 'À terme (37 à 41 SA).'];
+  const tri = ja < 105 ? '1er trimestre' : ja < 196 ? '2e trimestre' : '3e trimestre';
+  return ['ok', ja < 154 ? tri : `${tri} · prématurité si naissance avant 37 SA.`];
 }
