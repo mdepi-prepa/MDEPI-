@@ -20,6 +20,7 @@ import { vueAdminSeances, vueAdminSeance } from './views/admin/seances.js';
 import { vueAdminAnnonces } from './views/admin/annonces.js';
 import { vueAdminFiches } from './views/admin/fiches.js';
 import { vueAdminEpreuves } from './views/admin/epreuves.js';
+import { vueAdminLot } from './views/admin/lot.js';
 import { vuePassage, vueMaCorrection, reprendreEnvois } from './views/passage.js';
 import { vueEntrainement, vueRejouer, envoyerScoresEnAttente } from './views/entrainement.js';
 import { arreterFiles, erreurReseau } from './lib/envoi.js';
@@ -66,6 +67,7 @@ const ROUTES = [
   ['admin/seances/copie/:copie', (app, p) => vueAdminSeance(app, { id: 'nouvelle', ...p }), 'equipe'],
   ['admin/epreuves', vueAdminEpreuves, 'equipe'],
   ['admin/epreuves/nouvelle', (app) => vueAdminSeance(app, { id: 'nouvelle', epreuve: true }), 'equipe'],
+  ['admin/epreuves/lot', vueAdminLot, 'equipe'],
   ['admin/epreuves/:id/qcm', vueAdminQcm, 'equipe'],
   ['admin/epreuves/:id/saisie', vueAdminSaisie, 'equipe'],
   ['admin/epreuves/:id/corrige', vueAdminCorrige, 'equipe'],

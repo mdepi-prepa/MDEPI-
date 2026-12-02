@@ -97,11 +97,14 @@ function parseItem2(root,ctx,ver){
  for(const n of ['choiceInteraction','textEntryInteraction','extendedTextInteraction','hotspotInteraction','selectPointInteraction'])for(const e of all(stem,I(n))){if(n!=='textEntryInteraction'&&n!=='extendedTextInteraction'){const pr=one(e,I('prompt'));if(pr)e.parentNode.insertBefore(pr,e)}e.remove()}
  if(choice){
   const rid=choice.getAttribute(A('responseIdentifier'));let d=decl[rid];
-  if(!d){const ks=Object.keys(decl);if(ks.length===1){d=decl[ks[0]];ctx.note('rid',`L'identifiant de réponse de l'interaction ne correspond pas à la déclaration (${ks[0]}) : rattaché automatiquement`)}else d={vals:[]}}
+  /* Théia : REQUIRED_RESPONSES (indispensables) et FATAL_RESPONSES (inacceptables) ne sont pas la réponse attendue */
+  const FAT=['REQUIRED_RESPONSES','FATAL_RESPONSES'];
+  if(!d){const ks=Object.keys(decl).filter(k=>!FAT.includes(k));if(ks.length===1){d=decl[ks[0]];ctx.note('rid',`L'identifiant de réponse de l'interaction ne correspond pas à la déclaration (${ks[0]}) : rattaché automatiquement`)}else d={vals:[]}}
   const max=parseInt(choice.getAttribute(A('maxChoices'))??'1',10);
   q.type=(d.card==='single'||max===1)?'QRU':'QRM';
   if(q.type==='QRM'&&max>1)q.maxChoix=max;
-  q.propositions=all(choice,I('simpleChoice')).map(c=>({id:c.getAttribute('identifier'),texte:stripLetter(clean(c,ctx).replace(/<\/?(div|p)>/g,' ').replace(/^\s+/,'')),correcte:d.vals.includes(c.getAttribute('identifier'))}));
+  const req=decl.REQUIRED_RESPONSES?.vals||[],fat=decl.FATAL_RESPONSES?.vals||[];
+  q.propositions=all(choice,I('simpleChoice')).map(c=>{const id=c.getAttribute('identifier');const p={id,texte:stripLetter(clean(c,ctx).replace(/<\/?(div|p)>/g,' ').replace(/^\s+/,'')),correcte:d.vals.includes(id)};if(req.includes(id))p.indispensable=true;if(fat.includes(id))p.inacceptable=true;return p});
   if(!d.vals.length)ctx.warn(`${q.id} : aucune bonne réponse déclarée`);
   if(q.type==='QRM'&&d.vals.length===1){q.qruProbable=true;ctx.note('qru',`Question${''} déclarée QRM avec une seule bonne réponse : ${sid(q.id)}`)}
  }else if(text){
@@ -286,6 +289,8 @@ export function versDossiers(questions) {
       propositions: q.propositions.map((p) => ({ id: p.id, texte: p.texte })),
       correction: {
         bonnes: q.propositions.filter((p) => p.correcte).map((p) => p.id),
+        indispensables: q.propositions.filter((p) => p.indispensable).map((p) => p.id),
+        inacceptables: q.propositions.filter((p) => p.inacceptable).map((p) => p.id),
         reponses_qroc: q.reponses || [],
         zones: type === 'QZONE' ? q.zones : [],
         explications: Object.fromEntries(q.propositions.filter((p) => p.explication).map((p) => [p.id, p.explication])),

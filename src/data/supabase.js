@@ -135,6 +135,22 @@ export function creerBackendSupabase(url, cleAnon) {
     async question(seanceId, questionId) {
       return verifier(await sb.from('questions').select('*').eq('id', questionId).maybeSingle());
     },
+    // Infos de plusieurs séances en un appel : { id: infos }. Base pas encore
+    // mise à jour (fonction infos_qcm_lot absente) : une requête par séance.
+    async infosQcmLot(ids) {
+      const res = {};
+      for (let i = 0; i < ids.length; i += 200) {
+        const paquet = ids.slice(i, i + 200);
+        const { data, error } = await sb.rpc('infos_qcm_lot', { p_seances: paquet });
+        if (error) {
+          if (!/infos_qcm_lot/.test(error.message || '')) throw new Error(error.message);
+          await Promise.all(paquet.map(async (id) => (res[id] = await this.infosQcm(id).catch(() => null))));
+          continue;
+        }
+        for (const r of data) res[r.seance_id] = r;
+      }
+      return res;
+    },
     async infosQcm(seanceId) {
       const [r] = verifier(await sb.rpc('infos_qcm', { p_seance: seanceId }));
       return r || { questions: 0, dossiers: 0, correction_visible: false, groupes_restants: 0, resultats_publies: false, publication: 'cloture', publication_le: null, qroc_en_cours: false };

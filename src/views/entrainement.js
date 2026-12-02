@@ -78,7 +78,8 @@ export async function vueEntrainement(app) {
     .filter((s) => s.epreuve && !s.annulee && new Date(categorieDe(s) === 'conference' ? s.fin : s.debut) <= maintenant)
     .reverse()
     .filter((s) => !vues.has(serieDe(s)) && vues.add(serieDe(s)));
-  const infos = await Promise.all(candidates.map((s) => app.api.infosQcm(s.id).catch(() => null)));
+  const parId = await app.api.infosQcmLot(candidates.map((s) => s.id)).catch(() => ({}));
+  const infos = candidates.map((s) => parId[s.id]);
   const liste = candidates.map((s, i) => ({ s, infos: infos[i] })).filter((x) => x.infos?.questions && x.infos.correction_visible);
 
   // Couleur d'une note sur 20 : vert dès 14, orange de 10 à 14, rouge sous 10.
@@ -108,7 +109,7 @@ export async function vueEntrainement(app) {
       </span>
       <span class="tuile-bas">
         <span>${inf.questions} q.<span class="tuile-dossiers"> · ${inf.dossiers} dossier${inf.dossiers > 1 ? 's' : ''}</span></span>
-        <span>${t.length ? `${t.length} tentative${t.length > 1 ? 's' : ''}` : dateCourte(s.debut)}</span>
+        <span>${t.length ? `${t.length} tentative${t.length > 1 ? 's' : ''}` : categorieDe(s) === 'conference' ? dateCourte(s.debut) : ''}</span>
       </span>
       ${t.length > 1 ? html`<span class="tuile-derniere">Dernière : <b class="classement-${niveauNote(notes[0])}">${formatNote(notes[0])}/20</b></span>` : ''}
       <span class="btn ${meilleure == null ? 'plein' : 'contour'}" aria-hidden="true">${meilleure == null ? html`${icones.lecture(14)} Commencer` : html`${icones.refaire(14)} Refaire`}</span>

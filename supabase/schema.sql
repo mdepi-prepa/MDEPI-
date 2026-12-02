@@ -791,6 +791,19 @@ language sql stable security definer set search_path = public as $$
   from public.seances s where s.id = p_seance and public.peut_voir_seance(s)
 $$;
 
+-- Même chose pour plusieurs séances en un seul appel (page Entraînement et
+-- Back-office › Épreuves : des centaines de QCM d'entraînement en accès libre).
+drop function if exists public.infos_qcm_lot(uuid[]);
+create or replace function public.infos_qcm_lot(p_seances uuid[])
+returns table (seance_id uuid, questions integer, dossiers integer, correction_visible boolean, groupes_restants integer,
+               resultats_publies boolean, publication text, publication_le timestamptz, qroc_en_cours boolean)
+language sql stable security definer set search_path = public as $$
+  select s.id, i.* from public.seances s cross join lateral public.infos_qcm(s.id) i
+  where s.id = any(p_seances)
+$$;
+revoke execute on function public.infos_qcm_lot(uuid[]) from public, anon;
+grant execute on function public.infos_qcm_lot(uuid[]) to authenticated;
+
 -- Commencer (ou reprendre) l'épreuve : crée la copie de l'étudiant.
 create or replace function public.commencer_epreuve(p_seance uuid)
 returns uuid language plpgsql security definer set search_path = public as $$

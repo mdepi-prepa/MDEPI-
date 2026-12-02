@@ -109,7 +109,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       ? html`<div class="carte ligne-info"><span class="pile-mini"><strong>QCM de l'épreuve</strong><span class="aide">Import Théia, aperçu corrigé, résultats, notes et sauvegarde des copies.</span></span>
           <a class="btn plein" href="#/admin/epreuves/${s.id}/qcm">Ouvrir</a></div>`
       : ''}
-    ${s.epreuve && !nouvelle && !copie
+    ${s.epreuve && !nouvelle && !copie && !qcmLibre(s)
       ? html`<section class="carte pile">
           <h2 class="titre-section">Groupes et dates</h2>
           <p class="aide">Une seule épreuve pour tous les groupes : même QCM et un classement commun. Pour la faire passer à un autre groupe, ajoutez-le ici (inutile de recréer l'épreuve).</p>
@@ -135,6 +135,8 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
         </select></label>
       <label class="champ" data-matiere-autre ${matiereAutre ? '' : 'hidden'}><span>Autre matière</span><input name="matiere_autre" value="${matiereAutre ? s.matiere : ''}" placeholder="Ex. Méthodologie, Lecture critique d’article"></label>
       </div>
+      <p class="aide" data-libre-info ${qcmLibre(s) ? '' : 'hidden'}>QCM en accès libre : ni date ni horaire, il apparaît tout de suite dans Entraînement pour les promos cochées.</p>
+      <div class="pile" data-horaire ${qcmLibre(s) ? 'hidden' : ''}>
       <div class="grille-3">
         <label class="champ"><span>Date</span><input type="date" name="date" required value="${deb.date}"></label>
         <label class="champ"><span>Début</span><input type="time" name="h_debut" required value="${deb.heure}"></label>
@@ -147,6 +149,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
         </select></label>
       <label class="champ" data-autre ${lieuAutre ? '' : 'hidden'}><span>Autre adresse</span><input name="lieu_autre" value="${lieuAutre ? s.lieu : ''}"></label>
       <label class="champ"><span>Lien Zoom (laisser vide si pas de Zoom)</span><input type="url" name="zoom_url" value="${s.zoom_url || ''}" placeholder="https://zoom.us/j/…"></label>
+      </div>
       <div class="pile" ${ajoutGroupe ? 'hidden' : ''}>
       <div class="cases">
         <label class="case"><input type="checkbox" name="epreuve" ${s.epreuve ? 'checked' : ''}> Épreuve notée (CCB, examen blanc)</label>
@@ -154,12 +157,12 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       </div>
       <fieldset class="cases" data-categorie ${s.epreuve ? '' : 'hidden'}><legend>Onglet dans Entraînement</legend>
         <label class="case"><input type="radio" name="categorie" value="conference" ${categorieDe(s) === 'conference' ? 'checked' : ''}> ${CATEGORIES.conference} : épreuve notée à cette date (planning, classement), rejouable une fois finie</label>
-        <label class="case"><input type="radio" name="categorie" value="entrainement" ${categorieDe(s) === 'entrainement' ? 'checked' : ''}> ${CATEGORIES.entrainement} : disponible dans Entraînement dès cette date, avec la correction, hors planning</label>
+        <label class="case"><input type="radio" name="categorie" value="entrainement" ${categorieDe(s) === 'entrainement' ? 'checked' : ''}> ${CATEGORIES.entrainement} : en accès libre dans Entraînement, sans date ni horaire, avec la correction, hors planning</label>
         <label class="case"><input type="radio" name="categorie" value="coaching" ${categorieDe(s) === 'coaching' ? 'checked' : ''}> ${CATEGORIES.coaching} : idem, dans l'onglet QCM coaching</label>
       </fieldset>
       ${casesPromos('promos', s.promos)}
       </div>
-      <fieldset class="cases"><legend>${ajoutGroupe ? 'Nouveau groupe' : 'Groupes de rotation (aucun coché = toute la promo)'}</legend>
+      <fieldset class="cases" data-groupes ${qcmLibre(s) ? 'hidden' : ''}><legend>${ajoutGroupe ? 'Nouveau groupe' : 'Groupes de rotation (aucun coché = toute la promo)'}</legend>
         ${groupes.length
           ? groupes.filter((g) => !ajoutGroupe || s.promos.includes(g.promo)).map(
               (g) => html`<label class="case case-promo" data-promo-groupe="${g.promo}" style="--c: ${couleurPromo(g.promo)}"><input type="checkbox" name="groupes" value="${g.id}" ${s.groupes.includes(g.id) ? 'checked' : ''}> ${g.promo} · ${g.nom}</label>`
@@ -219,21 +222,35 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
       if (!champMatiere.hidden) form.matiere_autre.focus();
     });
     const champCategorie = form.querySelector('[data-categorie]');
-    form.epreuve.addEventListener('change', () => (champCategorie.hidden = !form.epreuve.checked));
+    // QCM d'entraînement ou coaching : accès libre, ni date, ni horaire, ni lieu, ni groupe.
+    const libre = () => form.epreuve.checked && (form.categorie.value || 'conference') !== 'conference';
+    const basculer = () => {
+      champCategorie.hidden = !form.epreuve.checked;
+      const l = libre();
+      form.querySelector('[data-horaire]').hidden = l;
+      form.querySelector('[data-libre-info]').hidden = !l;
+      form.querySelector('[data-groupes]').hidden = l;
+      for (const n of ['date', 'h_debut', 'h_fin']) form[n].required = !l;
+    };
+    form.epreuve.addEventListener('change', basculer);
+    for (const r of form.querySelectorAll('[name=categorie]')) r.addEventListener('change', basculer);
+    basculer();
     form.matiere_autre.required = !champMatiere.hidden;
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const d = new FormData(form);
-      const debut = depuisChampsDate(d.get('date'), d.get('h_debut'));
-      const finD = depuisChampsDate(d.get('date'), d.get('h_fin'));
-      const lieu = d.get('lieu') === '__autre' ? String(d.get('lieu_autre')).trim() : d.get('lieu');
+      const enLibre = libre();
+      // Accès libre : la date sert seulement à l'ordre d'affichage (création).
+      const debut = enLibre ? (!nouvelle && qcmLibre(s) ? new Date(s.debut) : new Date()) : depuisChampsDate(d.get('date'), d.get('h_debut'));
+      const finD = enLibre ? new Date(debut.getTime() + 60000) : depuisChampsDate(d.get('date'), d.get('h_fin'));
+      const lieu = enLibre ? 'En ligne' : d.get('lieu') === '__autre' ? String(d.get('lieu_autre')).trim() : d.get('lieu');
       const promos = d.getAll('promos').filter((p) => CODES_PROMOS.includes(p));
       erreur.hidden = true;
-      const groupesCoches = d.getAll('groupes').filter((gid) => promos.includes(groupes.find((g) => g.id === gid)?.promo));
+      const groupesCoches = enLibre ? [] : d.getAll('groupes').filter((gid) => promos.includes(groupes.find((g) => g.id === gid)?.promo));
       // Une épreuve passée par plusieurs groupes doit cibler son groupe : sinon
       // toute la promo verrait le sujet et la correction dès le premier groupe.
-      const serieMultiGroupes = d.has('epreuve') && (copie || s.serie || actives.length > 1);
+      const serieMultiGroupes = !enLibre && d.has('epreuve') && (copie || s.serie || actives.length > 1);
       // Groupes des dates « toute la promo » précisés dans le formulaire d'ajout.
       const precises = aPreciser.map((x) => ({ x, groupes: d.getAll(`groupes_${x.id}`) }));
       // Un groupe n'a qu'une date par épreuve (sa copie et son rang en dépendent).
@@ -262,7 +279,7 @@ export async function vueAdminSeance(app, { id, copie, epreuve }) {
         fin: finD.toISOString(),
         lieu,
         presentiel: lieu !== 'En ligne',
-        zoom_url: String(d.get('zoom_url')).trim() || null,
+        zoom_url: enLibre ? null : String(d.get('zoom_url')).trim() || null,
         epreuve: d.has('epreuve'),
         categorie: d.has('epreuve') ? String(d.get('categorie') || 'conference') : 'conference',
         annulee: d.has('annulee'),

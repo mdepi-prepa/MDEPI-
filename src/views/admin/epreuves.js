@@ -8,7 +8,7 @@ import { CODES_PROMOS, libellePromo } from '../../lib/promos.js';
 import { dateCourte, plageHoraire } from '../../lib/dates.js';
 import { enteteAdmin } from './index.js';
 import { vide } from '../commun.js';
-import { CATEGORIES, categorieDe } from '../../lib/qcm.js';
+import { CATEGORIES, categorieDe, qcmLibre } from '../../lib/qcm.js';
 import { sansAccents } from '../../lib/stages.js';
 
 const serieDe = (s) => s.serie || s.id;
@@ -19,7 +19,9 @@ const auteur = (s) => (s.cree_par_nom || '').trim();
 export async function vueAdminEpreuves(app) {
   const [seances, groupes] = await Promise.all([app.api.seances(), app.api.groupes()]);
   const maintenant = new Date();
-  const epreuves = seances.filter((s) => s.epreuve);
+  const epreuves = seances.filter((s) => s.epreuve && !qcmLibre(s));
+  // QCM d'entraînement et coaching : accès libre, sans date (liste à part).
+  const libres = seances.filter(qcmLibre).sort((a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true }));
   const nomsGroupes = (s) => {
     const noms = s.groupes.map((id) => groupes.find((g) => g.id === id)?.nom).filter(Boolean);
     return noms.length ? noms.join(', ') : 'Toute la promo';
@@ -58,26 +60,38 @@ export async function vueAdminEpreuves(app) {
       </tr>`;
     })}</tbody></table></div>`;
 
-  // Nombre de supports PDF par épreuve.
+  // Nombre de questions (un seul appel) et de supports PDF par épreuve.
+  const infos = await app.api.infosQcmLot([...epreuves, ...libres].map((s) => s.id)).catch(() => ({}));
+  for (const s of [...epreuves, ...libres]) s._qcm = infos[s.id]?.questions || 0;
   await Promise.all(
     epreuves.map(async (s) => {
-      const [docs, infos] = await Promise.all([app.api.documents(s.id).catch(() => []), app.api.infosQcm(s.id).catch(() => null)]);
-      s._qcm = infos?.questions || 0;
+      const docs = await app.api.documents(s.id).catch(() => []);
       // Seulement les PDF déposés sur cette date (pas ceux des autres groupes).
       s._docs = docs.filter((d) => d.seance_id === s.id).length;
     })
   );
+
+  const tableauLibres = html`<div class="tableau-defile"><table class="tableau">
+    <thead><tr><th>QCM</th><th>Promos</th><th>Questions</th><th>Créé par</th></tr></thead>
+    <tbody>${libres.map((s) => html`<tr class="${s.annulee ? 'passee' : ''}" data-cherche="${sansAccents([s.titre, s.matiere, CATEGORIES[categorieDe(s)], auteur(s), ...s.promos].join(' '))}">
+      <td><a href="#/admin/seances/${s.id}"><strong>${s.titre}</strong></a><br><span class="aide">${CATEGORIES[categorieDe(s)]} · ${s.matiere || 'Toutes matières'}${s.annulee ? ' · masqué' : ''}</span></td>
+      <td>${s.promos.join(', ')}</td>
+      <td><a class="lien-petit" href="#/admin/epreuves/${s.id}/qcm">${s._qcm ? `${s._qcm} questions` : 'Importer'}</a></td>
+      <td>${auteur(s) || html`<span class="aide">Inconnu</span>`}</td>
+    </tr>`)}</tbody></table></div>`;
 
   return {
     titre: 'Épreuves',
     html: html`<div class="page">
       ${enteteAdmin('Épreuves')}
       <p class="aide">Pour faire passer une épreuve à un autre groupe, cliquez sur « + Groupe » : même épreuve, à une autre date, avec le même QCM et un classement commun (les notes des groupes déjà passés restent). Sans groupe coché, l'épreuve concerne toute la promo.</p>
-      <a class="btn plein" href="#/admin/epreuves/nouvelle">+ Nouvelle épreuve</a>
-      ${parPromo.length
+      <div class="actions"><a class="btn plein" href="#/admin/epreuves/nouvelle">+ Nouvelle épreuve</a>
+        <a class="btn contour" href="#/admin/epreuves/lot">Importer des QCM d'entraînement en lot</a></div>
+      ${parPromo.length || libres.length
         ? html`<label class="champ"><span class="sr">Rechercher une épreuve</span>
             <input type="search" data-recherche placeholder="Rechercher (titre, matière, lieu, groupe, créée par)" autocomplete="off"></label>
           ${parPromo.map(({ p, liste }) => html`<section class="pile-petite" data-section><h2 class="titre-section">${libellePromo(p)}</h2>${tableau(liste)}</section>`)}
+          ${libres.length ? html`<section class="pile-petite" data-section><h2 class="titre-section">QCM en accès libre (${libres.length})</h2>${tableauLibres}</section>` : ''}
           <div data-aucune hidden>${vide('Aucune épreuve ne correspond à cette recherche.')}</div>`
         : vide('Aucune épreuve programmée.')}
     </div>`,

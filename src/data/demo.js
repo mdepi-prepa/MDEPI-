@@ -498,6 +498,10 @@ export function creerBackendDemo() {
       const q = db.questions.find((x) => x.id === questionId);
       return q && (await this.seance(seanceId)) && voirSujet(q.serie_id) && questionAccessible(q) ? q : null;
     },
+    // Infos de plusieurs séances : { id: infos }.
+    async infosQcmLot(ids) {
+      return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await this.infosQcm(id)])));
+    },
     async infosQcm(seanceId) {
       const s = await this.seance(seanceId);
       const serie = s && serieDe(s);
