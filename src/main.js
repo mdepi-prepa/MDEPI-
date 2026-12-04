@@ -6,6 +6,7 @@ import { icones } from './lib/icones.js';
 import { logoCompact, logoPouls, logoSymbole } from './lib/logo.js';
 import { couleurPromo } from './lib/promos.js';
 import { estEquipe } from './lib/acces.js';
+import { MESSAGES_APPAREIL } from './lib/appareil.js';
 import { vueConnexion } from './views/connexion.js';
 import { vueAccueil } from './views/accueil.js';
 import { vuePlanning } from './views/planning.js';
@@ -185,6 +186,7 @@ const app = {
   api: null,
   profil: null,
   apresConnexion: null, // écran à ouvrir juste après la connexion (sinon l'accueil)
+  refus: null, // connexion refusée (appareils) : message affiché par l'écran de connexion
   naviguer(chemin) {
     if (location.hash === '#/' + chemin) afficher();
     else location.hash = '#/' + chemin;
@@ -266,6 +268,41 @@ async function afficher(garderDefilement = false) {
   window.scrollTo(0, defilement);
 }
 
+// Connexion refusée (4e appareil, ou compte ouvert sur un autre appareil) :
+// message dans l'écran de connexion déjà affiché, sinon gardé pour lui.
+function signalerRefus(message) {
+  const zone = racine.querySelector('.connexion .erreur');
+  if (zone) {
+    zone.textContent = message;
+    zone.hidden = false;
+  } else app.refus = message;
+}
+
+// Une seule connexion à la fois : l'étudiant qui s'est connecté sur un autre
+// appareil est déconnecté ici. Vérifié au retour sur l'app, puis toutes les
+// deux minutes tant qu'elle est affichée. Sans réseau, on ne fait rien.
+function surveillerSession() {
+  let enCours = false;
+  const verifier = async () => {
+    if (enCours || app.profil?.role !== 'etudiant' || document.visibilityState === 'hidden') return;
+    enCours = true;
+    try {
+      if (!(await app.api.sessionEnCours()) && app.profil) {
+        app.refus = MESSAGES_APPAREIL.ailleurs;
+        // La déconnexion relance l'affichage (écran de connexion, avec le message).
+        await app.api.deconnexion(false);
+      }
+    } catch {
+      app.refus = null; // réseau coupé : on réessaiera
+    } finally {
+      enCours = false;
+    }
+  };
+  document.addEventListener('visibilitychange', verifier);
+  window.addEventListener('focus', verifier);
+  setInterval(verifier, 120000);
+}
+
 // Ce qui attend sur l'appareil (réponses d'épreuve, scores d'entraînement
 // donnés sans réseau) repart dès que l'on sait qui est connecté.
 function reprendreEnAttente() {
@@ -293,6 +330,7 @@ async function demarrer() {
     }
   }
   app.profil = s?.profil ?? null;
+  app.refus = s?.refus ?? null;
   app.api.surChangement(async (evt) => {
     const avant = app.profil?.id ?? null;
     let s2 = null;
@@ -308,6 +346,7 @@ async function demarrer() {
       }
     }
     app.profil = s2?.profil ?? null;
+    if (s2?.refus) signalerRefus(s2.refus);
     // Supabase signale aussi des « reconnexions » silencieuses : on ne
     // redessine que si la personne connectée a vraiment changé.
     if ((app.profil?.id ?? null) === avant) return;
@@ -323,6 +362,7 @@ async function demarrer() {
     else afficher();
   });
   reprendreEnAttente();
+  surveillerSession();
   window.addEventListener('online', () => envoyerScoresEnAttente(app));
   window.addEventListener('hashchange', afficher);
   // Menu : ouvrir / fermer sur téléphone, replier sur ordinateur.

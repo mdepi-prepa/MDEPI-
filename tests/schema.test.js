@@ -13,6 +13,9 @@ create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text);
 create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable
+  as $$ select coalesce(nullif(current_setting('test.jwt', true), ''), '{}')::jsonb $$;
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid);
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
@@ -843,5 +846,78 @@ describe('Suivi des étudiants (back-office)', () => {
       ['Zola', 1, 0, 1, null],
     ]);
     await db.query('delete from passages_annee');
+  });
+});
+
+describe('Appareils des étudiants (3 au plus, une connexion à la fois)', () => {
+  // Ouverture de l'app par un compte, avec la connexion Supabase « sess ».
+  const ouvrir = async (uid, sess, cle, empreinte = '', prendre = false) => {
+    await db.query(`select set_config('test.jwt', $1, false)`, [sess ? JSON.stringify({ session_id: sess }) : '']);
+    const [r] = await en(uid, 'select controle_appareil($1, $2, $3, $4) as r', [cle, empreinte, 'Appareil ' + cle, prendre]);
+    return r.r;
+  };
+  const enCours = async (uid, sess) => {
+    await db.query(`select set_config('test.jwt', $1, false)`, [JSON.stringify({ session_id: sess })]);
+    return (await en(uid, 'select session_en_cours() as ok'))[0].ok;
+  };
+  const session = async (uid) => (await db.query('insert into auth.sessions (user_id) values ($1) returning id', [uid])).rows[0].id;
+
+  it('un 4e appareil est refusé ; un appareil connu (clé ou empreinte) passe', async () => {
+    const u = ids.ines;
+    expect(await ouvrir(u, null, 'tel', 'iphone')).toBe('ok');
+    expect(await ouvrir(u, null, 'pc', 'win')).toBe('ok');
+    expect(await ouvrir(u, null, 'mac', 'mac')).toBe('ok');
+    expect(await ouvrir(u, null, 'tablette', 'ipad')).toBe('limite');
+    expect(await ouvrir(u, null, 'pc', 'win')).toBe('ok');
+    // Même iPhone, clé perdue (app installée au lieu de Safari) : pas un nouvel appareil.
+    expect(await ouvrir(u, null, 'app-installee', 'iphone')).toBe('ok');
+    expect((await db.query('select count(*)::int n from appareils where user_id = $1', [u])).rows[0].n).toBe(3);
+    // L'étudiant voit ses appareils ; un autre étudiant ne voit pas les siens.
+    expect((await en(u, 'select * from mes_appareils()')).length).toBe(3);
+    expect((await en(ids.leo, 'select * from mes_appareils()')).length).toBe(0);
+    expect(await en(u, 'select * from appareils')).toEqual([]); // pas d'accès direct
+  });
+
+  it('l’équipe n’a pas de limite', async () => {
+    for (const c of ['a', 'b', 'c', 'd', 'e']) expect(await ouvrir(ids.prof, null, c, c, true)).toBe('ok');
+    expect((await db.query('select count(*)::int n from appareils where user_id = $1', [ids.prof])).rows[0].n).toBe(0);
+  });
+
+  it('une nouvelle connexion déconnecte l’appareil précédent', async () => {
+    const u = ids.leo;
+    const s1 = await session(u);
+    const autre = await session(ids.camille);
+    expect(await ouvrir(u, s1, 'tel', 'tel', true)).toBe('ok');
+    expect(await enCours(u, s1)).toBe(true);
+    const s2 = await session(u);
+    // Connexion sur l'ordinateur : le téléphone perd la main et sa session.
+    expect(await ouvrir(u, s2, 'pc', 'pc', true)).toBe('ok');
+    expect(await enCours(u, s1)).toBe(false);
+    expect(await enCours(u, s2)).toBe(true);
+    const restantes = (await db.query('select id from auth.sessions')).rows.map((r) => r.id);
+    expect(restantes).toContain(s2);
+    expect(restantes).toContain(autre); // les autres comptes ne sont pas touchés
+    expect(restantes).not.toContain(s1);
+    // Le téléphone rouvre l'app sans retaper son mot de passe : refusé.
+    expect(await ouvrir(u, s1, 'tel', 'tel', false)).toBe('ailleurs');
+    // L'ordinateur, lui, garde la main.
+    expect(await ouvrir(u, s2, 'pc', 'pc', false)).toBe('ok');
+    // Déconnexion de l'ordinateur : la place est libre.
+    await db.query('delete from auth.sessions where id = $1', [s2]);
+    const s3 = await session(u);
+    expect(await ouvrir(u, s3, 'tel', 'tel', false)).toBe('ok');
+    expect(await enCours(u, s3)).toBe(true);
+    // L'équipe : jamais concernée.
+    expect(await enCours(ids.prof, s1)).toBe(true);
+  });
+
+  it('l’admin voit les appareils et les remet à zéro', async () => {
+    await expect(en(ids.leo, 'select * from appareils_comptes()')).rejects.toThrow(/administrateurs/);
+    await expect(en(ids.prof, 'select effacer_appareils($1)', ['ines@ex.fr'])).rejects.toThrow(/administrateurs/);
+    const liste = await en(ids.admin, 'select * from appareils_comptes() order by email');
+    expect(liste.find((x) => x.email === 'ines@ex.fr').nb).toBe(3);
+    expect((await en(ids.admin, 'select effacer_appareils($1) as n', ['INES@ex.fr ']))[0].n).toBe(3);
+    expect(await ouvrir(ids.ines, null, 'tablette', 'ipad')).toBe('ok');
+    await db.query(`select set_config('test.jwt', '', false)`);
   });
 });

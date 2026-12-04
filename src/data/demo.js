@@ -9,6 +9,7 @@ import { propositionsDemo, ranger, DECISIONS } from '../lib/qroc-ia.js';
 import { QCM_DEMO } from './demo-qcm.js';
 import { ZONES_DEMO, IMAGES_DEMO } from './demo-zones.js';
 import { calculerSuivi } from '../lib/suivi.js';
+import { cleAppareil, empreinteAppareil, libelleAppareil, controleAppareil, MESSAGES_APPAREIL } from '../lib/appareil.js';
 import { jourLocal, ajouterJours, planifier, valider, parCle, programmePour } from '../lib/items.js';
 
 const CLE = 'mdepi-demo-v10';
@@ -222,7 +223,18 @@ function donneesInitiales() {
     }
   }
 
-  return { groupes, inscrits, seances, documents, fiches, annonces, lues: {}, session: null, entrainements: [], ...qcm };
+  return { groupes, inscrits, seances, documents, fiches, annonces, lues: {}, session: null, entrainements: [], appareils: appareilsDemo(), ...qcm };
+}
+
+// Appareils de démo : Léo a déjà ses 3 appareils (sa connexion est refusée
+// ici, jusqu'à la remise à zéro dans Back-office › Comptes), Camille un seul.
+function appareilsDemo() {
+  const il = (j) => new Date(Date.now() - j * 86400000).toISOString();
+  const app = (libelle, j) => ({ cle: uid(), empreinte: 'demo-' + uid(), libelle, cree_le: il(j), vu_le: il(Math.max(0, j - 20)) });
+  return {
+    'leo.bernard@exemple.fr': { appareils: [app('iPhone', 60), app('Mac · Chrome', 45), app('PC Windows · Edge', 21)], session: null },
+    'camille.martin@exemple.fr': { appareils: [app('iPhone', 30)], session: null },
+  };
 }
 
 
@@ -271,6 +283,7 @@ function charger() {
       const db = JSON.parse(brut);
       // Démo enregistrée avant l'arrivée des fiches : on ajoute celles d'exemple.
       db.fiches ??= donneesInitiales().fiches;
+      db.appareils ??= appareilsDemo();
       return db;
     }
   } catch {
@@ -408,9 +421,28 @@ export function creerBackendDemo() {
     },
     comptesDemo: () => db.inscrits.filter((i) => i.actif),
 
+    // Même contrôle d'appareil que la base (3 au plus). En démo, il n'y a
+    // qu'un seul navigateur : la règle « une connexion à la fois » ne joue pas.
     async session() {
       const p = profil();
-      return p && p.actif ? { user: { email: p.email }, profil: p } : null;
+      if (!p || !p.actif) return null;
+      if (p.role === 'etudiant') {
+        const etat = (db.appareils[p.email] ??= { appareils: [], session: null });
+        const r = controleAppareil(etat, { cle: cleAppareil(), empreinte: empreinteAppareil(), libelle: libelleAppareil() });
+        if (r !== 'ok') {
+          db.session = null;
+          sauver();
+          return { refus: MESSAGES_APPAREIL[r] };
+        }
+        sauver();
+      }
+      return { user: { email: p.email }, profil: p };
+    },
+    async sessionEnCours() {
+      return true;
+    },
+    async mesAppareils() {
+      return [...(db.appareils[db.session]?.appareils || [])].sort((a, b) => (a.cree_le < b.cree_le ? -1 : 1));
     },
     surChangement(cb) {
       ecouteurs.push(cb);
@@ -851,6 +883,21 @@ export function creerBackendDemo() {
       Object.assign(db.inscrits.find((x) => x.email === email), champs);
       sauver();
     },
+    async appareilsComptes() {
+      exiger(estAdmin);
+      return Object.fromEntries(
+        Object.entries(db.appareils)
+          .filter(([, e]) => e.appareils.length)
+          .map(([email, e]) => [email, { email, nb: e.appareils.length, libelles: e.appareils.map((a) => a.libelle), vu_le: e.appareils.map((a) => a.vu_le).sort().pop() }])
+      );
+    },
+    async effacerAppareils(email) {
+      exiger(estAdmin);
+      const n = db.appareils[email]?.appareils.length || 0;
+      if (db.appareils[email]) db.appareils[email].appareils = [];
+      sauver();
+      return n;
+    },
     async supprimerCompte(email) {
       exiger(estAdmin);
       if (email === db.session) throw new Error('Vous ne pouvez pas supprimer votre propre compte');
@@ -859,6 +906,7 @@ export function creerBackendDemo() {
       db.copies = db.copies.filter((c) => c.user_id !== email);
       db.entrainements = db.entrainements.filter((e) => e.user_id !== email);
       delete db.lues[email];
+      delete db.appareils[email];
       sauver();
       return copies;
     },

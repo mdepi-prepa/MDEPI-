@@ -96,6 +96,11 @@ export async function vueConnexion(app) {
     };
     // Dernière adresse saisie : reprise d'un onglet à l'autre.
     let email = '';
+    // Connexion refusée juste avant (appareils : voir main.js).
+    if (app.refus) {
+      montrerErreur(app.refus);
+      app.refus = null;
+    }
 
     const etape = (id, nom) => {
       parcours(id).querySelectorAll('[data-etape]').forEach((f) => (f.hidden = f.dataset.etape !== nom));

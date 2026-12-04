@@ -2,12 +2,14 @@
 import { html } from '../lib/html.js';
 import { libellePromo } from '../lib/promos.js';
 import { enTete } from './commun.js';
+import { MAX_APPAREILS } from '../lib/appareil.js';
 
 export async function vueProfil(app) {
   const p = app.profil;
   const groupes = p.groupe_id ? await app.api.groupes().catch(() => []) : [];
   const groupe = groupes.find((g) => g.id === p.groupe_id);
   const role = { etudiant: 'Étudiant', enseignant: 'Conférencier', admin: 'Administrateur' }[p.role];
+  const appareils = p.role === 'etudiant' ? await app.api.mesAppareils().catch(() => []) : [];
 
   const vue = html`<div class="page">
     ${enTete('Mon compte', p)}
@@ -19,6 +21,14 @@ export async function vueProfil(app) {
       ${groupe ? html`<div class="ligne-info"><span>Groupe de rotation</span><strong>${groupe.nom}</strong></div>` : ''}
     </section>
     <p class="aide">Une erreur de promo ou de groupe ? Signalez-la à l'équipe MDEPi, c'est elle qui les attribue.</p>
+
+    ${p.role === 'etudiant'
+      ? html`<section class="carte pile">
+          <h2 class="titre-section">Mes appareils (${appareils.length} / ${MAX_APPAREILS})</h2>
+          ${appareils.length ? html`<ul class="liste-appareils">${appareils.map((a) => html`<li>${a.libelle || 'Appareil'}</li>`)}</ul>` : ''}
+          <p class="aide">Votre compte s'utilise sur ${MAX_APPAREILS} appareils au plus, et sur un seul à la fois : vous connecter ailleurs vous déconnecte ici. Nouveau téléphone ? Demandez à l'équipe MDEPi de remettre vos appareils à zéro.</p>
+        </section>`
+      : ''}
 
     <form class="carte pile" id="f-mdp">
       <h2 class="titre-section">Mot de passe</h2>

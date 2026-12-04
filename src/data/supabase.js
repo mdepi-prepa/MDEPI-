@@ -4,6 +4,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { serieDe, imagesUtilisees, nomImageStockage, renommerImages } from '../lib/qcm.js';
 import { SOURCES_PROMO, programmePour } from '../lib/items.js';
+import { cleAppareil, empreinteAppareil, libelleAppareil, MESSAGES_APPAREIL } from '../lib/appareil.js';
 
 const DEJA_COMMENCE = 'Des étudiants ont déjà commencé cette épreuve : on ne peut plus ajouter ni retirer de question (les corrections restent modifiables).';
 
@@ -43,16 +44,59 @@ export function creerBackendSupabase(url, cleAnon) {
   };
   // Écart entre l'horloge du serveur et celle de l'appareil (en ms).
   let decalage = null;
+  // Mot de passe ou code tout juste tapé : cette connexion devient la seule
+  // de l'étudiant (lu par session(), juste après).
+  let connexionDemandee = false;
 
   return {
     mode: 'supabase',
 
     // ---------- Connexion ----------
+    // Étudiant : contrôle de l'appareil (3 au plus, une connexion à la fois,
+    // voir controle_appareil dans schema.sql). Refusé : l'appareil est
+    // déconnecté et { refus } donne la raison à afficher.
     async session() {
       const { data } = await sb.auth.getSession();
       if (!data.session) return null;
       const profil = verifier(await sb.from('profils').select('*').eq('id', data.session.user.id).maybeSingle());
-      return profil ? { user: data.session.user, profil } : null;
+      if (!profil) return null;
+      if (profil.role === 'etudiant' && profil.actif) {
+        const prendre = connexionDemandee;
+        connexionDemandee = false;
+        const { data: etat, error } = await sb.rpc('controle_appareil', {
+          p_cle: cleAppareil(),
+          p_empreinte: empreinteAppareil(),
+          p_libelle: libelleAppareil(),
+          p_prendre: prendre,
+        });
+        // Base pas encore mise à jour (fonction absente) : pas de contrôle.
+        if (error && !absente(error, 'controle_appareil')) {
+          connexionDemandee = prendre; // à refaire au prochain essai
+          throw new Error(traduireErreur(error));
+        }
+        if (etat === 'limite' || etat === 'ailleurs') {
+          // Sans attendre : session() tourne souvent pendant un événement de
+          // connexion de Supabase, qui ne finit qu'après elle.
+          sb.auth.signOut({ scope: 'local' }).catch(() => {});
+          return { refus: MESSAGES_APPAREIL[etat] };
+        }
+      }
+      return { user: data.session.user, profil };
+    },
+    // Toujours la connexion en cours ? (faux : l'étudiant s'est connecté
+    // sur un autre appareil depuis ; main.js déconnecte alors celui-ci)
+    async sessionEnCours() {
+      const { data, error } = await sb.rpc('session_en_cours');
+      if (error) {
+        if (absente(error, 'session_en_cours')) return true;
+        throw new Error(traduireErreur(error));
+      }
+      return data !== false;
+    },
+    async mesAppareils() {
+      const { data, error } = await sb.rpc('mes_appareils');
+      if (error) return [];
+      return data || [];
     },
     surChangement(cb) {
       sb.auth.onAuthStateChange((evt) => {
@@ -67,7 +111,10 @@ export function creerBackendSupabase(url, cleAnon) {
     },
     // Code reçu + nouveau mot de passe : connexion puis enregistrement du mot de passe.
     async connexionParCode(email, code, motDePasse) {
-      verifier(await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: String(code).replace(/\D/g, ''), type: 'email' }));
+      connexionDemandee = true;
+      const r = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: String(code).replace(/\D/g, ''), type: 'email' });
+      if (r.error) connexionDemandee = false;
+      verifier(r);
       const { error } = await sb.auth.updateUser({ password: motDePasse });
       if (error) {
         if (/should be different/i.test(error.message)) return;
@@ -77,7 +124,10 @@ export function creerBackendSupabase(url, cleAnon) {
       }
     },
     async connexionMotDePasse(email, motDePasse) {
-      verifier(await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: motDePasse }));
+      connexionDemandee = true;
+      const r = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: motDePasse });
+      if (r.error) connexionDemandee = false;
+      verifier(r);
     },
     async definirMotDePasse(motDePasse) {
       const { error } = await sb.auth.updateUser({ password: motDePasse });
@@ -403,6 +453,16 @@ export function creerBackendSupabase(url, cleAnon) {
     },
     async modifierInscrit(email, champs) {
       verifier(await sb.from('inscrits').update(champs).eq('email', email));
+    },
+    // Appareils de chaque compte : { email: { nb, libelles, vu_le } }.
+    // Base pas encore mise à jour : rien (la colonne reste vide).
+    async appareilsComptes() {
+      const { data, error } = await sb.rpc('appareils_comptes');
+      if (error) return null;
+      return Object.fromEntries((data || []).map((r) => [r.email, r]));
+    },
+    async effacerAppareils(email) {
+      return verifier(await sb.rpc('effacer_appareils', { p_email: email }));
     },
     async supprimerCompte(email) {
       return verifier(await sb.rpc('supprimer_compte', { p_email: email }));

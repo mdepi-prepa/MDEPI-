@@ -4,6 +4,7 @@ import { CODES_PROMOS, libellePromo, couleurPromo } from '../../lib/promos.js';
 import { lireCsvInscrits } from '../../lib/csv.js';
 import { enteteAdmin } from './index.js';
 import { vide } from '../commun.js';
+import { MAX_APPAREILS } from '../../lib/appareil.js';
 
 // Le rôle « enseignant » (valeur en base) s'affiche « Conférencier » : mêmes
 // droits (planning, replays, épreuves, documents), pas d'accès aux comptes.
@@ -11,7 +12,7 @@ const ROLES = { etudiant: 'Étudiant', enseignant: 'Conférencier', admin: 'Admi
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function vueAdminComptes(app) {
-  const [inscrits, groupes] = await Promise.all([app.api.inscrits(), app.api.groupes()]);
+  const [inscrits, groupes, appareils] = await Promise.all([app.api.inscrits(), app.api.groupes(), app.api.appareilsComptes().catch(() => null)]);
   const filtre = sessionStorageGet('filtre-promo') || 'tous';
   const liste = inscrits.filter((i) => filtre === 'tous' || (filtre === 'equipe' ? i.role !== 'etudiant' : i.promo === filtre));
   const compte = (code) => inscrits.filter((i) => i.promo === code && i.actif && i.role === 'etudiant').length;
@@ -75,7 +76,7 @@ export async function vueAdminComptes(app) {
       </div>
       ${liste.length
         ? html`<div class="tableau-defile"><table class="tableau">
-            <thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Promo</th><th>Groupe</th><th>Actif</th><th><span class="sr">Supprimer</span></th></tr></thead>
+            <thead><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Promo</th><th>Groupe</th><th>Actif</th><th title="Appareils utilisés (${MAX_APPAREILS} au plus par étudiant)">Appareils</th><th><span class="sr">Supprimer</span></th></tr></thead>
             <tbody>${liste.map(
               (i) => {
               // Pas de retrait de ses propres droits : on ne peut pas s'enfermer dehors.
@@ -89,11 +90,13 @@ export async function vueAdminComptes(app) {
                   .filter((g) => g.promo === i.promo)
                   .map((g) => html`<option value="${g.id}" ${i.groupe_id === g.id ? 'selected' : ''}>${g.nom}</option>`)}</select></td>
                 <td><input type="checkbox" data-champ="actif" ${i.actif ? 'checked' : ''} ${moi ? 'disabled' : ''} aria-label="Compte actif"></td>
+                <td>${celluleAppareils(i, appareils)}</td>
                 <td>${moi ? '' : html`<button class="btn lien rouge" data-supprimer="${i.email}" aria-label="Supprimer ${i.prenom} ${i.nom}">Supprimer</button>`}</td>
               </tr>`;
             }
             )}</tbody></table></div>`
         : vide('Aucun inscrit.')}
+      <p class="aide">Appareils : un étudiant peut se connecter sur ${MAX_APPAREILS} appareils au plus (téléphone, ordinateur, tablette), et sur un seul à la fois : une nouvelle connexion déconnecte l'appareil précédent. Au-delà de ${MAX_APPAREILS}, la connexion est refusée ; « Remettre à zéro » lui permet d'en déclarer de nouveaux (après un changement de téléphone, par exemple).</p>
       <p class="aide">Changer le rôle ou décocher « Actif » s'applique immédiatement : décocher coupe l'accès en gardant les résultats. « Supprimer » efface le compte et ses copies, définitivement. Changer la promo ou le groupe change ce que l'étudiant voit.</p>
     </section>
 
@@ -195,6 +198,19 @@ export async function vueAdminComptes(app) {
           app.rafraichir();
         }
       }
+      const aRemettre = e.target.closest('[data-appareils-zero]')?.dataset.appareilsZero;
+      if (aRemettre) {
+        const i = inscrits.find((x) => x.email === aRemettre);
+        if (!confirm(`Remettre à zéro les appareils de ${i.prenom} ${i.nom} ?\n\n${i.prenom} pourra de nouveau se connecter sur ${MAX_APPAREILS} appareils. Ses connexions en cours ne sont pas coupées.`)) return;
+        try {
+          await app.api.effacerAppareils(aRemettre);
+          app.message(`Appareils de ${i.prenom} ${i.nom} remis à zéro.`);
+          app.rafraichir(true);
+        } catch (err) {
+          app.message(err.message, 'erreur');
+        }
+        return;
+      }
       const aSupprimer = e.target.closest('[data-supprimer]')?.dataset.supprimer;
       if (aSupprimer) {
         const i = inscrits.find((x) => x.email === aSupprimer);
@@ -249,6 +265,18 @@ export async function vueAdminComptes(app) {
   }
 
   return { html: vue, monter, titre: 'Comptes' };
+}
+
+// Colonne Appareils : « 2 / 3 » (liste au survol) et remise à zéro.
+// appareils = null : base pas encore mise à jour (schema.sql à relancer).
+function celluleAppareils(i, appareils) {
+  if (i.role !== 'etudiant') return html`<span class="aide" title="L'équipe n'a pas de limite d'appareils">–</span>`;
+  if (!appareils) return html`<span class="aide">–</span>`;
+  const a = appareils[i.email];
+  const nb = a?.nb || 0;
+  const liste = (a?.libelles || []).join(', ');
+  return html`<span class="appareils${nb >= MAX_APPAREILS ? ' plein' : ''}" title="${liste || 'Aucun appareil pour le moment'}">${nb} / ${MAX_APPAREILS}</span>
+    ${nb ? html`<button class="btn lien" data-appareils-zero="${i.email}" aria-label="Remettre à zéro les appareils de ${i.prenom} ${i.nom}">Remettre à zéro</button>` : ''}`;
 }
 
 function sessionStorageGet(k) {

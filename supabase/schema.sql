@@ -1558,3 +1558,159 @@ begin
   return true;
 end $$;
 revoke execute on function public.appliquer_avis_qroc(uuid, text, text, text) from public, anon, authenticated;
+
+-- =====================================================================
+-- Appareils des étudiants (04/12/2026, demande de julien) :
+-- 3 appareils au plus par étudiant, et une seule connexion à la fois.
+-- =====================================================================
+-- Un appareil = une clé tirée au hasard et gardée par l'app sur l'appareil,
+-- plus une « empreinte » (type d'appareil, navigateur, taille d'écran) qui le
+-- retrouve si la clé est perdue (Safari et l'app installée sur le même
+-- iPhone, historique effacé…). Un 4e appareil est refusé ; l'admin remet le
+-- compteur à zéro dans Back-office › Comptes. Une nouvelle connexion
+-- déconnecte l'appareil connecté avant elle. L'équipe n'est pas concernée.
+create table if not exists public.appareils (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  cle text not null,
+  empreinte text not null default '',
+  libelle text not null default '',
+  cree_le timestamptz not null default now(),
+  vu_le timestamptz not null default now(),
+  unique (user_id, cle)
+);
+-- Connexion en cours de chaque étudiant (identifiant de session Supabase).
+create table if not exists public.sessions_actives (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  session_id text not null,
+  depuis timestamptz not null default now()
+);
+-- Lues et écrites seulement par les fonctions ci-dessous (aucun accès direct).
+alter table public.appareils enable row level security;
+alter table public.sessions_actives enable row level security;
+
+-- Appelée par l'app à chaque ouverture. p_prendre = vrai juste après que
+-- l'étudiant a tapé son mot de passe ou son code : cette connexion devient
+-- la seule, les autres appareils sont déconnectés. Sinon, l'appareil garde
+-- la main seulement s'il est la connexion en cours (ou s'il n'y en a pas).
+-- Renvoie 'ok', 'limite' (4e appareil) ou 'ailleurs' (connecté ailleurs).
+create or replace function public.controle_appareil(p_cle text, p_empreinte text, p_libelle text, p_prendre boolean)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  moi uuid := auth.uid();
+  sess text := auth.jwt() ->> 'session_id';
+  a public.appareils;
+  active text;
+  vivante boolean;
+begin
+  if moi is null or not public.est_actif() then return 'ok'; end if;
+  if (select role from public.profils where id = moi) <> 'etudiant' then return 'ok'; end if;
+  p_cle := left(coalesce(p_cle, ''), 100);
+  p_empreinte := left(coalesce(p_empreinte, ''), 300);
+  -- Une seule ouverture à la fois pour un même compte (deux appareils qui
+  -- s'ouvrent ensemble ne doivent pas passer tous les deux sous la limite).
+  perform pg_advisory_xact_lock(hashtext('appareils:' || moi::text));
+
+  -- 1. L'appareil est-il connu ? Sinon, reste-t-il une place ?
+  select * into a from public.appareils where user_id = moi and cle = p_cle;
+  if not found and p_empreinte <> '' then
+    select * into a from public.appareils where user_id = moi and empreinte = p_empreinte
+     order by vu_le desc limit 1;
+  end if;
+  if a.id is null then
+    if (select count(*) from public.appareils where user_id = moi) >= 3 then
+      return 'limite';
+    end if;
+    insert into public.appareils (user_id, cle, empreinte, libelle)
+    values (moi, p_cle, p_empreinte, left(coalesce(p_libelle, ''), 60));
+  else
+    update public.appareils
+       set cle = p_cle, empreinte = case when p_empreinte <> '' then p_empreinte else empreinte end,
+           libelle = coalesce(nullif(left(p_libelle, 60), ''), libelle), vu_le = now()
+     where id = a.id;
+  end if;
+
+  -- 2. Une seule connexion à la fois.
+  if sess is null then return 'ok'; end if;
+  select session_id into active from public.sessions_actives where user_id = moi;
+  if not p_prendre and active is not null and active <> sess then
+    -- La connexion en cours a-t-elle été fermée entre-temps (déconnexion) ?
+    begin
+      select exists (select 1 from auth.sessions s where s.id::text = active) into vivante;
+    exception when others then
+      vivante := true;
+    end;
+    if vivante then return 'ailleurs'; end if;
+  end if;
+  insert into public.sessions_actives (user_id, session_id) values (moi, sess)
+  on conflict (user_id) do update set session_id = excluded.session_id, depuis = now()
+  where sessions_actives.session_id <> excluded.session_id;
+  if p_prendre then
+    -- Les autres appareils perdent leur connexion (ils ne peuvent plus la
+    -- renouveler ; l'app les renvoie aussitôt à l'écran de connexion).
+    begin
+      delete from auth.sessions s where s.user_id = moi and s.id::text <> sess;
+    exception when others then
+      null; -- droits refusés : l'app fait quand même sortir les autres appareils
+    end;
+  end if;
+  return 'ok';
+end $$;
+revoke all on function public.controle_appareil(text, text, text, boolean) from public, anon;
+grant execute on function public.controle_appareil(text, text, text, boolean) to authenticated;
+
+-- L'appareil est-il toujours la connexion en cours ? (vérifié par l'app
+-- régulièrement, sans rien changer)
+create or replace function public.session_en_cours()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select coalesce((select s.session_id = auth.jwt() ->> 'session_id'
+                     from public.sessions_actives s
+                     join public.profils p on p.id = s.user_id and p.role = 'etudiant'
+                    where s.user_id = auth.uid()), true)
+$$;
+revoke all on function public.session_en_cours() from public, anon;
+grant execute on function public.session_en_cours() to authenticated;
+
+-- Mes appareils (Mon compte).
+create or replace function public.mes_appareils()
+returns table (libelle text, cree_le timestamptz, vu_le timestamptz)
+language sql stable security definer set search_path = public
+as $$ select libelle, cree_le, vu_le from public.appareils where user_id = auth.uid() order by cree_le $$;
+revoke all on function public.mes_appareils() from public, anon;
+grant execute on function public.mes_appareils() to authenticated;
+
+-- Appareils de chaque compte (admin, Back-office › Comptes).
+create or replace function public.appareils_comptes()
+returns table (email text, nb integer, libelles text[], vu_le timestamptz)
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if not public.est_admin() then raise exception 'Réservé aux administrateurs'; end if;
+  return query
+    select p.email, count(*)::integer, array_agg(a.libelle order by a.cree_le), max(a.vu_le)
+      from public.appareils a join public.profils p on p.id = a.user_id
+     group by p.email;
+end $$;
+revoke all on function public.appareils_comptes() from public, anon;
+grant execute on function public.appareils_comptes() to authenticated;
+
+-- Remise à zéro des appareils d'un compte (admin) : l'étudiant pourra de
+-- nouveau se connecter sur 3 appareils. Ses connexions en cours restent ouvertes.
+create or replace function public.effacer_appareils(p_email text)
+returns integer
+language plpgsql security definer set search_path = public
+as $$
+declare n integer;
+begin
+  if not public.est_admin() then raise exception 'Réservé aux administrateurs'; end if;
+  delete from public.appareils a using public.profils p
+   where p.id = a.user_id and p.email = lower(trim(p_email));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.effacer_appareils(text) from public, anon;
+grant execute on function public.effacer_appareils(text) to authenticated;
