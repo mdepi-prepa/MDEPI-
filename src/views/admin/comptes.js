@@ -90,7 +90,7 @@ export async function vueAdminComptes(app) {
                   .filter((g) => g.promo === i.promo)
                   .map((g) => html`<option value="${g.id}" ${i.groupe_id === g.id ? 'selected' : ''}>${g.nom}</option>`)}</select></td>
                 <td><input type="checkbox" data-champ="actif" ${i.actif ? 'checked' : ''} ${moi ? 'disabled' : ''} aria-label="Compte actif"></td>
-                <td>${celluleAppareils(i, appareils)}</td>
+                <td class="cellule-appareils">${celluleAppareils(i, appareils)}</td>
                 <td>${moi ? '' : html`<button class="btn lien rouge" data-supprimer="${i.email}" aria-label="Supprimer ${i.prenom} ${i.nom}">Supprimer</button>`}</td>
               </tr>`;
             }

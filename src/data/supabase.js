@@ -47,6 +47,9 @@ export function creerBackendSupabase(url, cleAnon) {
   // Mot de passe ou code tout juste tapé : cette connexion devient la seule
   // de l'étudiant (lu par session(), juste après).
   let connexionDemandee = false;
+  // Connexion tout juste refusée (appareils) : le code reçu par e-mail ne
+  // doit pas enchaîner sur l'enregistrement du mot de passe.
+  let dernierRefus = null;
 
   return {
     mode: 'supabase',
@@ -60,9 +63,9 @@ export function creerBackendSupabase(url, cleAnon) {
       if (!data.session) return null;
       const profil = verifier(await sb.from('profils').select('*').eq('id', data.session.user.id).maybeSingle());
       if (!profil) return null;
+      const prendre = connexionDemandee;
+      connexionDemandee = false;
       if (profil.role === 'etudiant' && profil.actif) {
-        const prendre = connexionDemandee;
-        connexionDemandee = false;
         const { data: etat, error } = await sb.rpc('controle_appareil', {
           p_cle: cleAppareil(),
           p_empreinte: empreinteAppareil(),
@@ -78,7 +81,8 @@ export function creerBackendSupabase(url, cleAnon) {
           // Sans attendre : session() tourne souvent pendant un événement de
           // connexion de Supabase, qui ne finit qu'après elle.
           sb.auth.signOut({ scope: 'local' }).catch(() => {});
-          return { refus: MESSAGES_APPAREIL[etat] };
+          dernierRefus = MESSAGES_APPAREIL[etat];
+          return { refus: dernierRefus };
         }
       }
       return { user: data.session.user, profil };
@@ -112,9 +116,11 @@ export function creerBackendSupabase(url, cleAnon) {
     // Code reçu + nouveau mot de passe : connexion puis enregistrement du mot de passe.
     async connexionParCode(email, code, motDePasse) {
       connexionDemandee = true;
+      dernierRefus = null;
       const r = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: String(code).replace(/\D/g, ''), type: 'email' });
       if (r.error) connexionDemandee = false;
       verifier(r);
+      if (dernierRefus) throw new Error(dernierRefus);
       const { error } = await sb.auth.updateUser({ password: motDePasse });
       if (error) {
         if (/should be different/i.test(error.message)) return;

@@ -1062,6 +1062,7 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 @media (min-width: 760px) { .puces-planning { flex-wrap: wrap; overflow-x: visible; } }
 
 /* Back-office › Comptes : appareils utilisés par l'étudiant (3 au plus). */
-.appareils { white-space: nowrap; font-variant-numeric: tabular-nums; margin-right: 6px; }
+.cellule-appareils { white-space: nowrap; }
+.appareils { font-variant-numeric: tabular-nums; margin-right: 6px; }
 .appareils.plein { color: var(--faux); font-weight: 600; }
 .liste-appareils { margin: 0; padding-left: 18px; }

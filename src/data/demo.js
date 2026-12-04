@@ -460,6 +460,8 @@ export function creerBackendDemo() {
       db.session = email.trim().toLowerCase();
       sauver();
       notifier('SIGNED_IN');
+      // Connexion refusée (appareils) : session() vient de la fermer.
+      if (!db.session) throw new Error(MESSAGES_APPAREIL.limite);
     },
     async connexionMotDePasse(email) {
       await pause();
