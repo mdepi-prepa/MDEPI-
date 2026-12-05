@@ -24,6 +24,7 @@ import { vueAdminEpreuves } from './views/admin/epreuves.js';
 import { vueAdminLot } from './views/admin/lot.js';
 import { vuePassage, vueMaCorrection, reprendreEnvois } from './views/passage.js';
 import { vueEntrainement, vueRejouer, envoyerScoresEnAttente } from './views/entrainement.js';
+import { vueEcos, vueEcosMatiere, vueEcosStation, vueEcosSdd, vueEcosSddFiche } from './views/ecos.js';
 import { arreterFiles, erreurReseau } from './lib/envoi.js';
 import { vueAdminQcm, vueAdminCorrige, vueAdminResultats, vueAdminCopie, vueAdminQroc } from './views/admin/qcm.js';
 import { vueAdminSaisie } from './views/admin/saisie.js';
@@ -46,6 +47,11 @@ const ROUTES = [
   ['entrainement', vueEntrainement],
   ['entrainement/item/:item', vueEntrainement],
   ['entrainement/:id', vueRejouer],
+  ['ecos', vueEcos],
+  ['ecos/sdd', vueEcosSdd],
+  ['ecos/sdd/:n', vueEcosSddFiche],
+  ['ecos/matiere/:cle', vueEcosMatiere],
+  ['ecos/station/:id', vueEcosStation],
   ['cartes', vueCartes],
   ['cartes/lisa', (app) => vueCartes(app, { onglet: 'lisa' })],
   ['fiche/:id', vueFiche],
@@ -115,6 +121,7 @@ const GROUPES_MENU = [
   [
     ['epreuves', 'Épreuves', icones.epreuve],
     ['entrainement', 'Entraînement', icones.entrainement],
+    ['ecos', 'ECOS', icones.ecos],
     ['progres', 'Progrès', icones.progres],
   ],
   [
