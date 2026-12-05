@@ -4,6 +4,7 @@
 import lot1 from './fiches-1.js';
 import lot2 from './fiches-2.js';
 import lot3 from './fiches-3.js';
+import lot4 from './fiches-4.js';
 
 // Fiche écrite au format court (fiches-N.js) → blocs affichés.
 const RUBRIQUES = [
@@ -21,7 +22,7 @@ const depuisLots = (...lots) => Object.fromEntries(lots.flatMap((l) => Object.en
 
 // Fiches générales : pas de cas patient (demande de julien du 05/12/2026).
 export const FICHES_SDD = {
-  ...depuisLots(lot1, lot2, lot3),
+  ...depuisLots(lot1, lot2, lot3, lot4),
   165: {
     blocs: [
       ['Causes à évoquer', 'liste', ['Tachycardie jonctionnelle (Bouveret), syndrome de Wolff-Parkinson-White', 'Extrasystoles (bénignes le plus souvent)', 'Fibrillation atriale, flutter', 'Tachycardie ventriculaire (cardiopathie, QT long, Brugada)', 'Causes générales : hyperthyroïdie, anémie, fièvre, excitants, grossesse, anxiété (diagnostic d\'élimination)']],
