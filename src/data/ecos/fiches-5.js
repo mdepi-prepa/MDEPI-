@@ -164,7 +164,7 @@ export default {
     pieges: ['Attendre la radio pour un pneumothorax compressif'],
   },
   178: {
-    evoquer: ['Un examen n\'est utile que s\'il change la prise en charge', 'Probabilité pré-test, sensibilité, spécificité, valeurs prédictives', 'Rapport bénéfice/risque (irradiation, iatrogénie), coût'],
+    cles: ['Un examen n\'est utile que s\'il change la prise en charge', 'Probabilité pré-test, sensibilité, spécificité, valeurs prédictives', 'Rapport bénéfice/risque (irradiation, iatrogénie), coût'],
     entretien: ['Question posée', 'Ce qu\'on fera selon le résultat', 'Attentes du patient'],
     examen: ['Clinique d\'abord'],
     examens: ['Choisir l\'examen le plus performant et le moins risqué pour la question', 'Guide du bon usage des examens d\'imagerie'],
@@ -174,7 +174,7 @@ export default {
     pieges: ['Prescrire pour rassurer', 'Bilan systématique'],
   },
   179: {
-    evoquer: ['Inflammation aiguë (polynucléaires), chronique (lymphocytes, plasmocytes)', 'Granulome : tuberculose (nécrose caséeuse), sarcoïdose (sans nécrose), corps étranger', 'Abcès, fibrose', 'Une lésion inflammatoire peut simuler un cancer'],
+    cles: ['Inflammation aiguë (polynucléaires), chronique (lymphocytes, plasmocytes)', 'Granulome : tuberculose (nécrose caséeuse), sarcoïdose (sans nécrose), corps étranger', 'Abcès, fibrose', 'Une lésion inflammatoire peut simuler un cancer'],
     entretien: ['Contexte clinique'],
     examen: [],
     examens: ['Granulome caséeux : recherche de tuberculose (culture, PCR)', 'Confronter avec la clinique'],
@@ -184,7 +184,7 @@ export default {
     pieges: ['Ne pas confronter à la clinique'],
   },
   180: {
-    evoquer: ['Compte rendu : nature (inflammatoire, bénin, malin), type histologique, grade, taille, extension (pTNM), ganglions, marges (R0/R1), emboles', 'Marqueurs pour le traitement (récepteurs hormonaux, HER2, biologie moléculaire)'],
+    cles: ['Compte rendu : nature (inflammatoire, bénin, malin), type histologique, grade, taille, extension (pTNM), ganglions, marges (R0/R1), emboles', 'Marqueurs pour le traitement (récepteurs hormonaux, HER2, biologie moléculaire)'],
     entretien: ['Lire le compte rendu en entier'],
     examen: [],
     examens: ['Selon le résultat : bilan d\'extension'],
@@ -194,7 +194,7 @@ export default {
     pieges: ['Annoncer sans avoir tout lu'],
   },
   181: {
-    evoquer: ['Carcinome (épithélium), sarcome (conjonctif), lymphome, mélanome, tumeur germinale', 'In situ ou infiltrant', 'Grade, stade pTNM, marges'],
+    cles: ['Carcinome (épithélium), sarcome (conjonctif), lymphome, mélanome, tumeur germinale', 'In situ ou infiltrant', 'Grade, stade pTNM, marges'],
     entretien: ['Ce que le patient sait'],
     examen: [],
     examens: ['Bilan d\'extension', 'Marqueurs'],
@@ -204,7 +204,7 @@ export default {
     pieges: ['Promesses sur le pronostic'],
   },
   182: {
-    evoquer: ['Leucocytes + nitrites : infection urinaire (entérobactérie)', 'Leucocytes seuls : infection à germe sans nitrate réductase, IST, tuberculose', 'Sang : hématurie (ou myoglobine, règles)', 'Protéines : protéinurie (surtout albumine)', 'Glucose : diabète', 'Corps cétoniques : jeûne, acidocétose'],
+    cles: ['Leucocytes + nitrites : infection urinaire (entérobactérie)', 'Leucocytes seuls : infection à germe sans nitrate réductase, IST, tuberculose', 'Sang : hématurie (ou myoglobine, règles)', 'Protéines : protéinurie (surtout albumine)', 'Glucose : diabète', 'Corps cétoniques : jeûne, acidocétose'],
     entretien: ['Symptômes urinaires, fièvre', 'Contexte (grossesse, diabète)'],
     examen: [],
     examens: ['Bandelette sur urines fraîches', 'Négative : valeur prédictive négative élevée chez la femme (pas chez l\'homme)', 'Positive : ECBU si indiqué'],
@@ -214,7 +214,7 @@ export default {
     pieges: ['Traiter une bandelette positive sans symptôme (hors grossesse)'],
   },
   183: {
-    evoquer: ['Méningite bactérienne : liquide trouble, PNN, protéinorachie élevée, glycorachie basse', 'Virale : lymphocytes, glycorachie normale', 'Tuberculose, listériose : lymphocytes, glycorachie basse', 'Hémorragie méningée : sang incoagulable, xanthochromie', 'Guillain-Barré : dissociation albumino-cytologique'],
+    cles: ['Méningite bactérienne : liquide trouble, PNN, protéinorachie élevée, glycorachie basse', 'Virale : lymphocytes, glycorachie normale', 'Tuberculose, listériose : lymphocytes, glycorachie basse', 'Hémorragie méningée : sang incoagulable, xanthochromie', 'Guillain-Barré : dissociation albumino-cytologique'],
     entretien: ['Contexte : fièvre, céphalée, immunodépression'],
     examen: [],
     examens: ['Cytologie, biochimie (glycorachie avec glycémie simultanée), microbiologie (Gram, culture, PCR)', 'Contre-indications à la PL : signes d\'HTIC, troubles de l\'hémostase'],
@@ -224,7 +224,7 @@ export default {
     pieges: ['Retarder l\'antibiotique pour la PL ou le scanner'],
   },
   184: {
-    evoquer: ['Surdité de transmission : conduction osseuse normale, Rinne aérien abaissé', 'Surdité de perception : conductions osseuse et aérienne abaissées ensemble', 'Mixte', 'Presbyacousie : perception bilatérale sur les aigus', 'Traumatisme sonore : encoche sur 4 000 Hz'],
+    cles: ['Surdité de transmission : conduction osseuse normale, Rinne aérien abaissé', 'Surdité de perception : conductions osseuse et aérienne abaissées ensemble', 'Mixte', 'Presbyacousie : perception bilatérale sur les aigus', 'Traumatisme sonore : encoche sur 4 000 Hz'],
     entretien: ['Plainte auditive, acouphènes, vertiges', 'Exposition au bruit'],
     examen: ['Otoscopie', 'Weber, Rinne'],
     examens: ['Audiométrie tonale et vocale', 'Tympanométrie'],
@@ -234,7 +234,7 @@ export default {
     pieges: ['Ne pas explorer une surdité unilatérale'],
   },
   185: {
-    evoquer: ['Lecture systématique : rythme, fréquence, axe, onde P, PR, QRS, ST, T, QT', 'Anomalies clés : sus-décalage ST, troubles de conduction, troubles du rythme, hyperkaliémie, QT long, préexcitation, Brugada'],
+    cles: ['Lecture systématique : rythme, fréquence, axe, onde P, PR, QRS, ST, T, QT', 'Anomalies clés : sus-décalage ST, troubles de conduction, troubles du rythme, hyperkaliémie, QT long, préexcitation, Brugada'],
     entretien: ['Contexte clinique'],
     examen: ['Pose correcte des électrodes (V1-V6, membres)'],
     examens: ['Comparer à un ECG ancien', 'Répéter si symptômes'],
@@ -244,7 +244,7 @@ export default {
     pieges: ['Lecture non systématique'],
   },
   186: {
-    evoquer: ['Infection', 'Maladies inflammatoires : vascularites, connectivites, MICI, PPR/artérite à cellules géantes', 'Cancers, hémopathies', 'Thrombose', 'Médicaments'],
+    cles: ['Infection', 'Maladies inflammatoires : vascularites, connectivites, MICI, PPR/artérite à cellules géantes', 'Cancers, hémopathies', 'Thrombose', 'Médicaments'],
     entretien: ['Fièvre, amaigrissement, douleurs', 'Signes d\'orientation'],
     examen: ['Examen complet'],
     examens: ['CRP (aiguë), VS (lente, faussée par anémie et pic)', 'Électrophorèse des protéines', 'Bilan orienté'],
@@ -254,7 +254,7 @@ export default {
     pieges: ['Corticoïdes avant le diagnostic'],
   },
   187: {
-    evoquer: ['SARM', 'Entérobactéries productrices de BLSE', 'BHRe : entérobactéries productrices de carbapénémases, entérocoques résistants aux glycopeptides', 'Distinguer colonisation et infection'],
+    cles: ['SARM', 'Entérobactéries productrices de BLSE', 'BHRe : entérobactéries productrices de carbapénémases, entérocoques résistants aux glycopeptides', 'Distinguer colonisation et infection'],
     entretien: ['Antibiotiques récents, hospitalisations', 'Infection ou portage'],
     examen: [],
     examens: ['Antibiogramme'],
@@ -264,7 +264,7 @@ export default {
     pieges: ['Traiter une colonisation'],
   },
   188: {
-    evoquer: ['**Tuberculose** pulmonaire bacillifère (le plus souvent)', 'Mycobactérie atypique'],
+    cles: ['**Tuberculose** pulmonaire bacillifère (le plus souvent)', 'Mycobactérie atypique'],
     entretien: ['Contexte, contacts'],
     examen: [],
     examens: ['Culture, identification, PCR, antibiogramme (recherche de résistance)', 'Sérologie VIH'],
@@ -274,7 +274,7 @@ export default {
     pieges: ['Oublier l\'isolement'],
   },
   189: {
-    evoquer: ['Infection : leucocyturie ≥ 10⁴/mL + bactériurie (≥ 10³ UFC/mL pour E. coli en cystite)', 'Colonisation : bactériurie sans symptôme', 'Contamination : flore polymicrobienne', 'Leucocyturie aseptique : antibiotique en cours, tuberculose, IST, lithiase'],
+    cles: ['Infection : leucocyturie ≥ 10⁴/mL + bactériurie (≥ 10³ UFC/mL pour E. coli en cystite)', 'Colonisation : bactériurie sans symptôme', 'Contamination : flore polymicrobienne', 'Leucocyturie aseptique : antibiotique en cours, tuberculose, IST, lithiase'],
     entretien: ['Symptômes, grossesse, sonde'],
     examen: [],
     examens: ['Antibiogramme'],
@@ -284,7 +284,7 @@ export default {
     pieges: ['Traiter une colonisation'],
   },
   190: {
-    evoquer: ['Bactériémie vraie (S. aureus, entérobactéries, streptocoques : toujours significatif)', 'Contamination (staphylocoque à coagulase négative sur un seul flacon)', 'Recherche de la porte d\'entrée et des localisations secondaires (endocardite)'],
+    cles: ['Bactériémie vraie (S. aureus, entérobactéries, streptocoques : toujours significatif)', 'Contamination (staphylocoque à coagulase négative sur un seul flacon)', 'Recherche de la porte d\'entrée et des localisations secondaires (endocardite)'],
     entretien: ['Contexte clinique, matériel'],
     examen: ['Porte d\'entrée, souffle'],
     examens: ['Hémocultures de contrôle', 'Échographie cardiaque si S. aureus ou streptocoque', 'Antibiogramme'],
@@ -294,7 +294,7 @@ export default {
     pieges: ['Négliger un S. aureus'],
   },
   191: {
-    evoquer: ['Coproculture : salmonelles, shigelles, Campylobacter, Yersinia', 'Toxines de C. difficile', 'Parasitologie : Giardia, amibes', 'PCR multiplex'],
+    cles: ['Coproculture : salmonelles, shigelles, Campylobacter, Yersinia', 'Toxines de C. difficile', 'Parasitologie : Giardia, amibes', 'PCR multiplex'],
     entretien: ['Indications : fièvre, sang, immunodépression, TIAC, retour de voyage, antibiotiques récents'],
     examen: [],
     examens: ['Pas d\'examen pour une diarrhée aiguë simple'],
@@ -304,7 +304,7 @@ export default {
     pieges: ['Coproculture systématique'],
   },
   192: {
-    evoquer: ['pH, PaCO2, HCO3⁻ : acidose/alcalose, métabolique/respiratoire, compensation', 'Acidose métabolique : calculer le trou anionique (élevé : acidocétose, lactates, insuffisance rénale, toxiques ; normal : diarrhée)', 'PaO2 : hypoxémie ; gradient alvéolo-artériel', 'Lactates'],
+    cles: ['pH, PaCO2, HCO3⁻ : acidose/alcalose, métabolique/respiratoire, compensation', 'Acidose métabolique : calculer le trou anionique (élevé : acidocétose, lactates, insuffisance rénale, toxiques ; normal : diarrhée)', 'PaO2 : hypoxémie ; gradient alvéolo-artériel', 'Lactates'],
     entretien: ['Contexte clinique, oxygène reçu'],
     examen: [],
     examens: ['Prélèvement artériel', 'Ionogramme (trou anionique)'],
@@ -314,7 +314,7 @@ export default {
     pieges: ['Ne pas regarder la compensation'],
   },
   193: {
-    evoquer: ['Hypergammaglobulinémie polyclonale : inflammation chronique, cirrhose, VIH, maladies auto-immunes', 'Pic monoclonal : MGUS, myélome, Waldenström, lymphome', 'Hypogammaglobulinémie : déficit immunitaire, myélome à chaînes légères', 'Hypoalbuminémie', 'Profil inflammatoire (alpha-2)'],
+    cles: ['Hypergammaglobulinémie polyclonale : inflammation chronique, cirrhose, VIH, maladies auto-immunes', 'Pic monoclonal : MGUS, myélome, Waldenström, lymphome', 'Hypogammaglobulinémie : déficit immunitaire, myélome à chaînes légères', 'Hypoalbuminémie', 'Profil inflammatoire (alpha-2)'],
     entretien: [],
     examen: [],
     examens: ['Pic : immunofixation, chaînes légères libres, bilan CRAB'],
@@ -324,7 +324,7 @@ export default {
     pieges: ['Rater un myélome à chaînes légères (hypogamma)'],
   },
   194: {
-    evoquer: ['TSH basse : hyperthyroïdie (Basedow, nodule toxique, thyroïdite), ou hypothyroïdie centrale (rare)', 'TSH élevée : hypothyroïdie (Hashimoto, iatrogène)', 'TSH perturbée par les maladies aiguës, la grossesse, les médicaments (amiodarone)'],
+    cles: ['TSH basse : hyperthyroïdie (Basedow, nodule toxique, thyroïdite), ou hypothyroïdie centrale (rare)', 'TSH élevée : hypothyroïdie (Hashimoto, iatrogène)', 'TSH perturbée par les maladies aiguës, la grossesse, les médicaments (amiodarone)'],
     entretien: ['Symptômes, médicaments, grossesse'],
     examen: ['Thyroïde, signes cliniques'],
     examens: ['TSH en 1re intention puis T4 libre', 'Anticorps anti-TPO, anti-récepteur de la TSH', 'Échographie, scintigraphie selon le cas'],
@@ -334,7 +334,7 @@ export default {
     pieges: ['Doser T3, T4, TSH ensemble en dépistage'],
   },
   195: {
-    evoquer: ['LDL-cholestérol : cible selon le risque cardiovasculaire', 'Hypertriglycéridémie (alcool, diabète, obésité) : risque de pancréatite si > 10 g/L', 'Dyslipidémies secondaires : hypothyroïdie, syndrome néphrotique, cholestase, médicaments', 'Hypercholestérolémie familiale (LDL très élevé)'],
+    cles: ['LDL-cholestérol : cible selon le risque cardiovasculaire', 'Hypertriglycéridémie (alcool, diabète, obésité) : risque de pancréatite si > 10 g/L', 'Dyslipidémies secondaires : hypothyroïdie, syndrome néphrotique, cholestase, médicaments', 'Hypercholestérolémie familiale (LDL très élevé)'],
     entretien: ['Facteurs de risque, antécédents familiaux précoces'],
     examen: ['Xanthomes, arc cornéen'],
     examens: ['Bilan à jeun', 'TSH, glycémie, créatinine'],
@@ -344,7 +344,7 @@ export default {
     pieges: ['Ne pas évaluer le risque global'],
   },
   196: {
-    evoquer: ['Hématies déformées, cylindres hématiques : origine glomérulaire', 'Leucocytes, cylindres leucocytaires : pyélonéphrite, néphrite interstitielle', 'Cristaux : lithiase'],
+    cles: ['Hématies déformées, cylindres hématiques : origine glomérulaire', 'Leucocytes, cylindres leucocytaires : pyélonéphrite, néphrite interstitielle', 'Cristaux : lithiase'],
     entretien: [],
     examen: ['PA, œdèmes'],
     examens: ['Protéinurie, créatinine', 'Bilan selon l\'orientation'],
@@ -354,7 +354,7 @@ export default {
     pieges: ['Bilan urologique d\'une hématurie glomérulaire'],
   },
   197: {
-    evoquer: ['Bicarbonates bas : acidose métabolique ou compensation d\'une alcalose respiratoire', 'Bicarbonates élevés : alcalose métabolique (vomissements, diurétiques, hyperaldostéronisme) ou compensation d\'une acidose respiratoire'],
+    cles: ['Bicarbonates bas : acidose métabolique ou compensation d\'une alcalose respiratoire', 'Bicarbonates élevés : alcalose métabolique (vomissements, diurétiques, hyperaldostéronisme) ou compensation d\'une acidose respiratoire'],
     entretien: ['Vomissements, diarrhée, diurétiques'],
     examen: ['Hydratation'],
     examens: ['Gaz du sang', 'Trou anionique, chlore urinaire'],
@@ -364,7 +364,7 @@ export default {
     pieges: ['Interpréter les bicarbonates sans gaz du sang'],
   },
   198: {
-    evoquer: ['Extrahépatique : lithiase, cancer du pancréas, cholangiocarcinome', 'Intrahépatique : médicaments, cholangite biliaire primitive, cholangite sclérosante, hépatites, infiltration'],
+    cles: ['Extrahépatique : lithiase, cancer du pancréas, cholangiocarcinome', 'Intrahépatique : médicaments, cholangite biliaire primitive, cholangite sclérosante, hépatites, infiltration'],
     entretien: ['Médicaments, prurit, douleurs, fièvre'],
     examen: ['Ictère, grosse vésicule'],
     examens: ['**Échographie** en premier', 'Selon le résultat : bili-IRM, anti-M2'],
@@ -374,7 +374,7 @@ export default {
     pieges: ['Oublier les médicaments'],
   },
   199: {
-    evoquer: ['Insuffisance rénale aiguë : prérénale, rénale, obstructive', 'Maladie rénale chronique (DFG < 60 > 3 mois)', 'Fausse élévation : masse musculaire, créatine, médicaments (triméthoprime)'],
+    cles: ['Insuffisance rénale aiguë : prérénale, rénale, obstructive', 'Maladie rénale chronique (DFG < 60 > 3 mois)', 'Fausse élévation : masse musculaire, créatine, médicaments (triméthoprime)'],
     entretien: ['Antériorité de la créatinine', 'Médicaments néphrotoxiques', 'Diurèse, signes urinaires'],
     examen: ['Hydratation, globe, PA'],
     examens: ['DFG (CKD-EPI), ionogramme, kaliémie', 'Bandelette, protéinurie', 'Échographie rénale'],
@@ -384,7 +384,7 @@ export default {
     pieges: ['Ne pas chercher une antériorité'],
   },
   200: {
-    evoquer: ['Hypercalcémie : **hyperparathyroïdie primitive**, cancers (métastases, PTHrP), myélome, vitamine D, immobilisation, médicaments (thiazidiques, lithium)', 'Hypocalcémie : hypoparathyroïdie (post-chirurgie), carence en vitamine D, hypomagnésémie, insuffisance rénale'],
+    cles: ['Hypercalcémie : **hyperparathyroïdie primitive**, cancers (métastases, PTHrP), myélome, vitamine D, immobilisation, médicaments (thiazidiques, lithium)', 'Hypocalcémie : hypoparathyroïdie (post-chirurgie), carence en vitamine D, hypomagnésémie, insuffisance rénale'],
     entretien: ['Symptômes (soif, constipation, confusion ; paresthésies, crampes)', 'Médicaments, chirurgie du cou'],
     examen: ['Signes de Chvostek/Trousseau', 'Conscience'],
     examens: ['Calcémie corrigée ou ionisée, phosphore, PTH, 25-OH vitamine D, créatinine, albumine', 'ECG (QT)'],
@@ -394,7 +394,7 @@ export default {
     pieges: ['Ne pas corriger selon l\'albumine'],
   },
   201: {
-    evoquer: ['Hyperkaliémie : insuffisance rénale, médicaments (IEC, ARA2, spironolactone, AINS), acidose, lyse, rhabdomyolyse, fausse (hémolyse)', 'Hypokaliémie : diurétiques, vomissements, diarrhée, hyperaldostéronisme, insuline, bêta-2 mimétiques'],
+    cles: ['Hyperkaliémie : insuffisance rénale, médicaments (IEC, ARA2, spironolactone, AINS), acidose, lyse, rhabdomyolyse, fausse (hémolyse)', 'Hypokaliémie : diurétiques, vomissements, diarrhée, hyperaldostéronisme, insuline, bêta-2 mimétiques'],
     entretien: ['Médicaments, pertes digestives'],
     examen: ['Faiblesse musculaire'],
     examens: ['**ECG** immédiat', 'Ionogramme de contrôle, créatinine, gaz du sang, kaliurèse'],
@@ -404,7 +404,7 @@ export default {
     pieges: ['Oublier l\'ECG', 'Fausse hyperkaliémie (hémolyse)'],
   },
   202: {
-    evoquer: ['Hyponatrémie : SIADH, diurétiques thiazidiques, potomanie, insuffisance cardiaque, cirrhose, hypovolémie, insuffisance surrénale, hypothyroïdie', 'Hypernatrémie : déshydratation (sujet âgé, nourrisson), diabète insipide'],
+    cles: ['Hyponatrémie : SIADH, diurétiques thiazidiques, potomanie, insuffisance cardiaque, cirrhose, hypovolémie, insuffisance surrénale, hypothyroïdie', 'Hypernatrémie : déshydratation (sujet âgé, nourrisson), diabète insipide'],
     entretien: ['Médicaments (thiazidiques, antidépresseurs)', 'Apports, pertes'],
     examen: ['**État d\'hydratation extracellulaire**', 'Signes neurologiques'],
     examens: ['Osmolalité plasmatique et urinaire, natriurèse', 'Glycémie (fausse hyponatrémie)'],
@@ -414,7 +414,7 @@ export default {
     pieges: ['Correction trop rapide'],
   },
   203: {
-    evoquer: ['Patch tests : hypersensibilité retardée (eczéma de contact)', 'Prick tests : hypersensibilité immédiate (IgE : urticaire, asthme, rhinite, anaphylaxie)', 'IDR : venins, médicaments'],
+    cles: ['Patch tests : hypersensibilité retardée (eczéma de contact)', 'Prick tests : hypersensibilité immédiate (IgE : urticaire, asthme, rhinite, anaphylaxie)', 'IDR : venins, médicaments'],
     entretien: ['Symptômes, délai, exposition', 'Traitements à arrêter (antihistaminiques)'],
     examen: [],
     examens: ['Lecture prick à 15-20 min ; patch à 48 et 72-96 h', 'IgE spécifiques'],
@@ -424,7 +424,7 @@ export default {
     pieges: ['Mauvais test pour le mécanisme'],
   },
   204: {
-    evoquer: ['Troponine : infarctus (type 1 ou 2), myocardite, embolie pulmonaire, sepsis, insuffisance rénale, insuffisance cardiaque, tachycardie', 'BNP/NT-proBNP : insuffisance cardiaque (aussi âge, insuffisance rénale, FA)'],
+    cles: ['Troponine : infarctus (type 1 ou 2), myocardite, embolie pulmonaire, sepsis, insuffisance rénale, insuffisance cardiaque, tachycardie', 'BNP/NT-proBNP : insuffisance cardiaque (aussi âge, insuffisance rénale, FA)'],
     entretien: ['Douleur thoracique, dyspnée'],
     examen: [],
     examens: ['Cinétique de la troponine', 'ECG, échographie cardiaque'],
@@ -434,7 +434,7 @@ export default {
     pieges: ['Troponine élevée = toujours infarctus'],
   },
   205: {
-    evoquer: ['Lipase > 3 N + douleur : **pancréatite aiguë** (lithiase, alcool, hypertriglycéridémie, médicaments)', 'Élévation modérée : insuffisance rénale, autres causes abdominales'],
+    cles: ['Lipase > 3 N + douleur : **pancréatite aiguë** (lithiase, alcool, hypertriglycéridémie, médicaments)', 'Élévation modérée : insuffisance rénale, autres causes abdominales'],
     entretien: ['Douleur, alcool, lithiase connue'],
     examen: ['Signes de gravité'],
     examens: ['Pas de lipase sans douleur', 'Échographie (lithiase)', 'Scanner après 72 h pour la gravité', 'Triglycérides, calcémie'],
@@ -444,7 +444,7 @@ export default {
     pieges: ['Scanner trop tôt', 'Amylase'],
   },
   206: {
-    evoquer: ['Aiguë très élevée : hépatite virale, médicamenteuse (paracétamol), ischémique, auto-immune', 'Chronique modérée : stéatose métabolique, alcool, VHB, VHC, hémochromatose, auto-immune, Wilson (jeune), maladie cœliaque'],
+    cles: ['Aiguë très élevée : hépatite virale, médicamenteuse (paracétamol), ischémique, auto-immune', 'Chronique modérée : stéatose métabolique, alcool, VHB, VHC, hémochromatose, auto-immune, Wilson (jeune), maladie cœliaque'],
     entretien: ['Médicaments, alcool, facteurs de risque viraux', 'Syndrome métabolique'],
     examen: ['Signes d\'insuffisance hépatique'],
     examens: ['Sérologies, ferritine/saturation, échographie', 'TP'],
@@ -454,7 +454,7 @@ export default {
     pieges: ['Oublier le paracétamol'],
   },
   207: {
-    evoquer: ['Ferritine basse : **carence martiale** (saignement, malabsorption)', 'Ferritine élevée : inflammation, syndrome métabolique, alcool, cytolyse, hémochromatose'],
+    cles: ['Ferritine basse : **carence martiale** (saignement, malabsorption)', 'Ferritine élevée : inflammation, syndrome métabolique, alcool, cytolyse, hémochromatose'],
     entretien: ['Saignements, alimentation, alcool'],
     examen: [],
     examens: ['Carence : rechercher la cause (endoscopies chez l\'homme et la femme ménopausée)', 'Élevée : coefficient de saturation de la transferrine'],
@@ -464,7 +464,7 @@ export default {
     pieges: ['Fer sans chercher la cause'],
   },
   208: {
-    evoquer: ['Diabète de type 2, type 1, secondaire (corticoïdes, pancréas)', 'Hyperglycémie de stress', 'Urgences : acidocétose, hyperosmolarité'],
+    cles: ['Diabète de type 2, type 1, secondaire (corticoïdes, pancréas)', 'Hyperglycémie de stress', 'Urgences : acidocétose, hyperosmolarité'],
     entretien: ['Syndrome polyuro-polydipsique, amaigrissement', 'Médicaments'],
     examen: ['Hydratation, conscience'],
     examens: ['Diagnostic : glycémie à jeun ≥ 1,26 g/L 2 fois ou ≥ 2 g/L avec symptômes, HbA1c ≥ 6,5 %', 'Cétonémie'],
@@ -474,7 +474,7 @@ export default {
     pieges: ['Ne pas chercher la cétose'],
   },
   209: {
-    evoquer: ['Diabétique traité (insuline, sulfamides)', 'Alcool, jeûne, insuffisance surrénale, hépatique, rénale', 'Insulinome', 'Médicaments'],
+    cles: ['Diabétique traité (insuline, sulfamides)', 'Alcool, jeûne, insuffisance surrénale, hépatique, rénale', 'Insulinome', 'Médicaments'],
     entretien: ['Signes neuroglucopéniques et adrénergiques', 'Traitements'],
     examen: ['Conscience'],
     examens: ['Glycémie capillaire puis veineuse'],
@@ -484,7 +484,7 @@ export default {
     pieges: ['Glucagon sous sulfamides ou alcool'],
   },
   210: {
-    evoquer: ['Hyperprotidémie : pic monoclonal (myélome, MGUS), polyclonale (inflammation, cirrhose)', 'Hémoconcentration (déshydratation)'],
+    cles: ['Hyperprotidémie : pic monoclonal (myélome, MGUS), polyclonale (inflammation, cirrhose)', 'Hémoconcentration (déshydratation)'],
     entretien: [],
     examen: [],
     examens: ['Électrophorèse, immunofixation'],
@@ -494,7 +494,7 @@ export default {
     pieges: ['Oublier la déshydratation'],
   },
   211: {
-    evoquer: ['Pertes rénales (syndrome néphrotique), digestives (entéropathie exsudative)', 'Défaut de synthèse (insuffisance hépatique, dénutrition)', 'Hémodilution'],
+    cles: ['Pertes rénales (syndrome néphrotique), digestives (entéropathie exsudative)', 'Défaut de synthèse (insuffisance hépatique, dénutrition)', 'Hémodilution'],
     entretien: [],
     examen: ['Œdèmes'],
     examens: ['Protéinurie, bilan hépatique'],
@@ -504,7 +504,7 @@ export default {
     pieges: [],
   },
   212: {
-    evoquer: ['Transitoire : fièvre, effort, orthostatique (jeune)', 'Glomérulaire : diabète, HTA, glomérulopathies', 'Tubulaire', 'De surcharge (chaînes légères)'],
+    cles: ['Transitoire : fièvre, effort, orthostatique (jeune)', 'Glomérulaire : diabète, HTA, glomérulopathies', 'Tubulaire', 'De surcharge (chaînes légères)'],
     entretien: ['Diabète, HTA, œdèmes'],
     examen: ['PA, œdèmes'],
     examens: ['Rapport protéinurie/créatininurie ou albuminurie', 'Créatinine, sédiment', 'Électrophorèse des protéines urinaires'],
@@ -514,7 +514,7 @@ export default {
     pieges: ['Bandelette non confirmée'],
   },
   213: {
-    evoquer: ['Héparine', 'Déficit en facteurs (VIII, IX : hémophilie ; XI ; Willebrand)', '**Anticoagulant circulant** (lupique : risque de thrombose, pas de saignement)', 'Insuffisance hépatique, CIVD'],
+    cles: ['Héparine', 'Déficit en facteurs (VIII, IX : hémophilie ; XI ; Willebrand)', '**Anticoagulant circulant** (lupique : risque de thrombose, pas de saignement)', 'Insuffisance hépatique, CIVD'],
     entretien: ['Saignements, thromboses, fausses couches', 'Anticoagulant'],
     examen: [],
     examens: ['TCA mélange (correction = déficit ; non corrigé = anticoagulant circulant)', 'Dosages de facteurs'],
@@ -524,7 +524,7 @@ export default {
     pieges: ['Penser qu\'un anticoagulant lupique fait saigner'],
   },
   214: {
-    evoquer: ['Anémie : Hb < 13 (homme), < 12 (femme)', 'VGM : microcytose (carence martiale, thalassémie, inflammation), macrocytose (B12, folates, alcool, hypothyroïdie, myélodysplasie, réticulocytose)', 'Polyglobulie : Vaquez, hypoxie, tumeur'],
+    cles: ['Anémie : Hb < 13 (homme), < 12 (femme)', 'VGM : microcytose (carence martiale, thalassémie, inflammation), macrocytose (B12, folates, alcool, hypothyroïdie, myélodysplasie, réticulocytose)', 'Polyglobulie : Vaquez, hypoxie, tumeur'],
     entretien: [],
     examen: [],
     examens: ['Réticulocytes, ferritine', 'Hématocrite (polyglobulie)'],
@@ -534,7 +534,7 @@ export default {
     pieges: [],
   },
   215: {
-    evoquer: ['Thrombopénie : fausse (EDTA : agrégats), PTI, médicaments (héparine : TIH), CIVD, MAT, hypersplénisme, insuffisance médullaire', 'Thrombocytose : réactionnelle (inflammation, carence martiale, splénectomie) ou syndrome myéloprolifératif'],
+    cles: ['Thrombopénie : fausse (EDTA : agrégats), PTI, médicaments (héparine : TIH), CIVD, MAT, hypersplénisme, insuffisance médullaire', 'Thrombocytose : réactionnelle (inflammation, carence martiale, splénectomie) ou syndrome myéloprolifératif'],
     entretien: ['Saignements, médicaments, héparine'],
     examen: ['Purpura, rate'],
     examens: ['Contrôle sur tube citraté', 'Frottis'],
@@ -544,7 +544,7 @@ export default {
     pieges: ['Rater une fausse thrombopénie'],
   },
   216: {
-    evoquer: ['Hyperleucocytose à PNN : infection, corticoïdes, stress, LMC', 'Neutropénie : médicaments, virale, centrale', 'Hyperlymphocytose : virale, LLC', 'Hyperéosinophilie : allergie, parasites, médicaments', 'Blastes : leucémie aiguë'],
+    cles: ['Hyperleucocytose à PNN : infection, corticoïdes, stress, LMC', 'Neutropénie : médicaments, virale, centrale', 'Hyperlymphocytose : virale, LLC', 'Hyperéosinophilie : allergie, parasites, médicaments', 'Blastes : leucémie aiguë'],
     entretien: [],
     examen: [],
     examens: ['Frottis'],
@@ -554,7 +554,7 @@ export default {
     pieges: [],
   },
   217: {
-    evoquer: ['Microcytaire : carence martiale', 'Normocytaire régénérative : hémorragie, hémolyse', 'Normocytaire arégénérative : inflammation, insuffisance rénale, envahissement médullaire', 'Macrocytaire : B12, folates, alcool'],
+    cles: ['Microcytaire : carence martiale', 'Normocytaire régénérative : hémorragie, hémolyse', 'Normocytaire arégénérative : inflammation, insuffisance rénale, envahissement médullaire', 'Macrocytaire : B12, folates, alcool'],
     entretien: ['Saignements, alimentation, alcool'],
     examen: ['Tolérance, ictère, rate'],
     examens: ['VGM, réticulocytes, ferritine'],
@@ -564,7 +564,7 @@ export default {
     pieges: ['Transfuser sur un chiffre seul'],
   },
   218: {
-    evoquer: ['AVK', 'Insuffisance hépatique', 'Carence en vitamine K (malabsorption, antibiotiques)', 'CIVD'],
+    cles: ['AVK', 'Insuffisance hépatique', 'Carence en vitamine K (malabsorption, antibiotiques)', 'CIVD'],
     entretien: ['Anticoagulant, hépatopathie'],
     examen: [],
     examens: ['Facteur V (bas : insuffisance hépatique ; normal : vitamine K)', 'INR si AVK'],
@@ -574,7 +574,7 @@ export default {
     pieges: [],
   },
   219: {
-    evoquer: ['Allergies (asthme, atopie)', '**Parasitoses** (helminthes, voyage)', 'Médicaments (DRESS)', 'Hémopathies, vascularites (Churg-Strauss)'],
+    cles: ['Allergies (asthme, atopie)', '**Parasitoses** (helminthes, voyage)', 'Médicaments (DRESS)', 'Hémopathies, vascularites (Churg-Strauss)'],
     entretien: ['Voyage, médicaments, allergie'],
     examen: ['Éruption'],
     examens: ['Examen parasitologique des selles, sérologies'],
@@ -584,7 +584,7 @@ export default {
     pieges: [],
   },
   220: {
-    evoquer: ['Virale : mononucléose, coqueluche (enfant)', 'LLC (sujet âgé)', 'Lymphome'],
+    cles: ['Virale : mononucléose, coqueluche (enfant)', 'LLC (sujet âgé)', 'Lymphome'],
     entretien: [],
     examen: ['Adénopathies, rate'],
     examens: ['Frottis, immunophénotypage'],
@@ -594,7 +594,7 @@ export default {
     pieges: [],
   },
   221: {
-    evoquer: ['Moelle riche/pauvre', 'Blastes ≥ 20 % : leucémie aiguë', 'Plasmocytes ≥ 10 % : myélome', 'Mégaloblastose (B12)', 'Dysplasie (myélodysplasie)'],
+    cles: ['Moelle riche/pauvre', 'Blastes ≥ 20 % : leucémie aiguë', 'Plasmocytes ≥ 10 % : myélome', 'Mégaloblastose (B12)', 'Dysplasie (myélodysplasie)'],
     entretien: [],
     examen: [],
     examens: ['Caryotype, biologie moléculaire', 'Biopsie ostéomédullaire si moelle pauvre'],
@@ -604,7 +604,7 @@ export default {
     pieges: [],
   },
   222: {
-    evoquer: ['Schizocytes : microangiopathie thrombotique', 'Blastes : leucémie aiguë', 'Sphérocytes', 'Hématies en cible, drépanocytes', 'Parasites (paludisme)', 'Agrégats plaquettaires'],
+    cles: ['Schizocytes : microangiopathie thrombotique', 'Blastes : leucémie aiguë', 'Sphérocytes', 'Hématies en cible, drépanocytes', 'Parasites (paludisme)', 'Agrégats plaquettaires'],
     entretien: [],
     examen: [],
     examens: [],
@@ -614,7 +614,7 @@ export default {
     pieges: [],
   },
   223: {
-    evoquer: ['Analyse de chaque lignée selon les normes de l\'âge et du sexe', 'Atteinte d\'une ou plusieurs lignées'],
+    cles: ['Analyse de chaque lignée selon les normes de l\'âge et du sexe', 'Atteinte d\'une ou plusieurs lignées'],
     entretien: [],
     examen: [],
     examens: ['Frottis, réticulocytes selon le cas'],
@@ -624,7 +624,7 @@ export default {
     pieges: [],
   },
   224: {
-    evoquer: ['Incidentalome surrénalien', 'Nodule hépatique (angiome, HNF, adénome, CHC, métastase)', 'Kyste rénal (Bosniak), tumeur rénale', 'Anévrisme de l\'aorte', 'Adénopathies'],
+    cles: ['Incidentalome surrénalien', 'Nodule hépatique (angiome, HNF, adénome, CHC, métastase)', 'Kyste rénal (Bosniak), tumeur rénale', 'Anévrisme de l\'aorte', 'Adénopathies'],
     entretien: ['Contexte : cancer connu, hépatopathie'],
     examen: [],
     examens: ['Caractérisation (IRM, scanner)', 'Surrénale : bilan hormonal'],
@@ -634,7 +634,7 @@ export default {
     pieges: ['Biopsier sans caractériser'],
   },
   225: {
-    evoquer: ['Nodule thyroïdien', 'Adénopathie', 'Kyste', 'Lésion des glandes salivaires', 'Sinus (comblement)'],
+    cles: ['Nodule thyroïdien', 'Adénopathie', 'Kyste', 'Lésion des glandes salivaires', 'Sinus (comblement)'],
     entretien: [],
     examen: ['Examen cervical et ORL'],
     examens: ['TSH, échographie'],
@@ -644,7 +644,7 @@ export default {
     pieges: [],
   },
   226: {
-    evoquer: ['Hypersignaux de la substance blanche (vasculaires, sclérose en plaques)', 'Méningiome', 'Tumeur, métastase', 'AVC ancien', 'Anévrisme'],
+    cles: ['Hypersignaux de la substance blanche (vasculaires, sclérose en plaques)', 'Méningiome', 'Tumeur, métastase', 'AVC ancien', 'Anévrisme'],
     entretien: ['Symptômes neurologiques'],
     examen: ['Examen neurologique'],
     examens: ['Selon le résultat'],
@@ -654,7 +654,7 @@ export default {
     pieges: [],
   },
   227: {
-    evoquer: ['Tassement (ostéoporose, myélome, métastase)', 'Hernie discale', 'Spondylodiscite', 'Compression médullaire', 'Hémangiome vertébral'],
+    cles: ['Tassement (ostéoporose, myélome, métastase)', 'Hernie discale', 'Spondylodiscite', 'Compression médullaire', 'Hémangiome vertébral'],
     entretien: ['Douleur, signes neurologiques'],
     examen: ['Examen neurologique'],
     examens: ['IRM', 'Électrophorèse'],
@@ -664,7 +664,7 @@ export default {
     pieges: ['Banaliser un tassement'],
   },
   228: {
-    evoquer: ['Fracture, fissure', 'Lésion ostéolytique ou condensante (métastase, myélome, tumeur primitive)', 'Ostéonécrose', 'Arthrose, chondrocalcinose', 'Maladie de Paget'],
+    cles: ['Fracture, fissure', 'Lésion ostéolytique ou condensante (métastase, myélome, tumeur primitive)', 'Ostéonécrose', 'Arthrose, chondrocalcinose', 'Maladie de Paget'],
     entretien: ['Douleur, cancer connu'],
     examen: [],
     examens: ['Électrophorèse, calcémie, PAL', 'Imagerie complémentaire, biopsie'],
@@ -674,7 +674,7 @@ export default {
     pieges: [],
   },
   229: {
-    evoquer: ['Kyste ovarien (fonctionnel ou organique)', 'Fibrome', 'Épaississement de l\'endomètre (après la ménopause)', 'Prostate'],
+    cles: ['Kyste ovarien (fonctionnel ou organique)', 'Fibrome', 'Épaississement de l\'endomètre (après la ménopause)', 'Prostate'],
     entretien: ['Âge, ménopause, symptômes'],
     examen: [],
     examens: ['Échographie de contrôle, IRM'],
@@ -684,7 +684,7 @@ export default {
     pieges: [],
   },
   230: {
-    evoquer: ['Nodule pulmonaire (critères de Fleischner)', 'Adénopathies médiastinales (sarcoïdose, lymphome, cancer)', 'Épanchement pleural ou péricardique', 'Cardiomégalie', 'Emphysème'],
+    cles: ['Nodule pulmonaire (critères de Fleischner)', 'Adénopathies médiastinales (sarcoïdose, lymphome, cancer)', 'Épanchement pleural ou péricardique', 'Cardiomégalie', 'Emphysème'],
     entretien: ['Tabac, expositions, symptômes'],
     examen: [],
     examens: ['Scanner de contrôle selon la taille et le risque', 'TEP, biopsie si suspect'],
