@@ -12,7 +12,7 @@ export default [
     dom: ['Urgence', 'Synthèse des résultats'],
     ps: true,
     contexte: "Vous êtes médecin généraliste. M. Patrick R., 57 ans, arrive au cabinet pour une douleur dans la poitrine qui a commencé il y a 40 minutes. Vous venez de faire un ECG.",
-    consignes: ["Mener un interrogatoire ciblé", "Interpréter l'ECG décrit", 'Organiser la prise en charge immédiate en le disant à voix haute'],
+    consignes: ["Mener un interrogatoire ciblé", "Interpréter l'ECG", 'Organiser la prise en charge immédiate en le disant à voix haute'],
     interdit: ["Perdre du temps sur l'examen complet"],
     documents: ['ECG : rythme sinusal 92/min, sus-décalage du segment ST de 3 mm en DII, DIII et aVF, sous-décalage en miroir en DI et aVL'],
     patient: {

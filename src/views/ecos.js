@@ -13,6 +13,8 @@ import { MATIERES_ECOS, STATIONS, stationsDeMatiere, trouverStation, stationsDeS
 import { SDD, FAMILLES_SDD } from '../data/ecos/sdd.js';
 import { FICHES_SDD } from '../data/ecos/fiches-sdd.js';
 import { ficheRecap, stationsCiblees } from '../data/ecos/recap.js';
+import { DOCS_ECOS } from '../data/ecos/documents.js';
+import { docsEcos } from './ecos-docs.js';
 
 const CLE = 'mdepi-ecos-v1';
 const DUREE_MIN = 8;
@@ -124,6 +126,7 @@ export function vueEcosStation(app, { id }) {
       <span class="critere-libelle">${texte}</span><span class="points">1</span></label>`;
   };
   const liste = (l) => html`<ul class="liste-ecos">${l.map((x) => html`<li>${gras(x)}</li>`)}</ul>`;
+  const docs = DOCS_ECOS[s.id] || {};
 
   const onglets = [
     ['consignes', 'Candidat'],
@@ -138,9 +141,10 @@ export function vueEcosStation(app, { id }) {
         <p><b>Contexte :</b> ${s.contexte}</p>
         <p><b>Vous devez :</b></p>${liste(s.consignes)}
         ${s.interdit?.length ? html`<p><b>Vous ne devez pas :</b></p>${liste(s.interdit)}` : ''}
-        ${s.documents?.length ? html`<p><b>Documents fournis :</b></p>${liste(s.documents)}` : ''}
+        ${!docs.candidat && s.documents?.length ? html`<p><b>Documents fournis :</b></p>${liste(s.documents)}` : ''}
         <p class="aide">${s.ps ? 'Station avec patient standardisé.' : 'Station sans patient standardisé.'} ${DUREE_MIN} minutes.</p>
       </div>
+      ${docs.candidat ? html`<h3 class="titre-bloc-ecos">Documents fournis</h3>${docsEcos(docs.candidat)}` : ''}
       <div class="carte chrono-ecos" data-chrono>
         <span class="chrono-temps" data-temps>${DUREE_MIN}:00</span>
         <button type="button" class="btn plein" data-chrono-lancer>Lancer le chrono</button>
@@ -149,7 +153,9 @@ export function vueEcosStation(app, { id }) {
       <p class="aide">À lire par le binôme qui joue le patient (ou l'examinateur), pas par le candidat.</p>
       ${!s.ps ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Station sans patient standardisé</h3>
         <p>L'examinateur remet au candidat les documents de l'onglet Candidat et l'écoute présenter son analyse.</p>
-        ${s.documents?.length ? liste(s.documents) : ''}</div>` : ''}
+        ${s.documents?.length && !docs.candidat ? liste(s.documents) : ''}</div>` : ''}
+      ${docs.candidat && s.documents?.length ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Lecture attendue des documents</h3>${liste(s.documents)}</div>` : ''}
+      ${docs.examinateur ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">À remettre si le candidat le demande</h3>${docsEcos(docs.examinateur)}</div>` : ''}
       ${p.profil?.length ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Qui il ou elle est</h3>${liste(p.profil)}</div>` : ''}
       ${p.surDemande?.length ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">À dire seulement si on le demande</h3>${liste(p.surDemande)}</div>` : ''}
       ${p.examen ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Résultats d'examen donnés par l'examinateur</h3><p>${p.examen}</p></div>` : ''}
@@ -250,7 +256,7 @@ export function vueEcosStation(app, { id }) {
         ${onglets.map(([c, l], i) => html`<button type="button" role="tab" class="segment${i ? '' : ' actif'}" aria-selected="${String(!i)}" data-onglet="${c}">${l}</button>`)}
       </div>
       ${onglets.map(([c], i) => html`<div class="pile" data-panneau="${c}" ${i ? 'hidden' : ''}>${panneaux[c]}</div>`)}
-      <p class="aide">Station originale MDEPi, construite sur les situations de départ officielles. À relire par un enseignant.</p>
+      <p class="aide">Station originale MDEPi, construite sur les situations de départ officielles.</p>
     </div>`,
   };
 }
@@ -346,7 +352,7 @@ export function vueEcosSddFiche(app, { n }) {
           ${fiche.blocs.map(bloc)}
           <p class="aide">${main
             ? `Fiche générale MDEPi d'après les attendus officiels de la SDD ${num}.`
-            : `Fiche provisoire tirée des stations MDEPi de cette SDD, en attendant sa fiche générale.`} À relire par un enseignant.</p></section>`
+            : `Fiche provisoire tirée des stations MDEPi de cette SDD, en attendant sa fiche générale.`}</p></section>`
         : !stations.length ? vide('Fiche MDEPi en préparation pour cette situation.') : ''}
       ${stations.length
         ? html`<section class="pile-petite"><h2 class="surtitre">STATIONS MDEPI</h2>
