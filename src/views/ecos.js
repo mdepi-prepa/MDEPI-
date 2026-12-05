@@ -148,6 +148,9 @@ export function vueEcosStation(app, { id }) {
       </div>`,
     patient: html`
       <p class="aide">À lire par le binôme qui joue le patient (ou l'examinateur), pas par le candidat.</p>
+      ${!s.ps ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Station sans patient standardisé</h3>
+        <p>L'examinateur remet au candidat les documents de l'onglet Candidat et l'écoute présenter son analyse.</p>
+        ${s.documents?.length ? liste(s.documents) : ''}</div>` : ''}
       ${p.profil?.length ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Qui il ou elle est</h3>${liste(p.profil)}</div>` : ''}
       ${p.surDemande?.length ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">À dire seulement si on le demande</h3>${liste(p.surDemande)}</div>` : ''}
       ${p.examen ? html`<div class="carte pile-petite"><h3 class="titre-bloc-ecos">Résultats d'examen donnés par l'examinateur</h3><p>${p.examen}</p></div>` : ''}
