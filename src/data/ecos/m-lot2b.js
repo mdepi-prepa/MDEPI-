@@ -105,7 +105,7 @@ export default [
     pieges: ['Ne pas examiner les bourses', 'Refuser les antalgiques', 'Faire un scanner d\'emblée chez l\'enfant'],
   },
   {
-    spe: 'Pédiatrie', titre: 'Bébé jaune à la maternité', sdd: [48], items: [32, 278], dom: ['Stratégie diagnostique', 'Information / éducation'], ps: true,
+    spe: 'Pédiatrie', titre: 'Bébé jaune à la maternité', sdd: [48], items: [32, 278], dom: ['Stratégie diagnostique', 'Éducation / prévention'], ps: true,
     contexte: "Vous êtes interne en maternité. Le bébé de Mme Aya K., né à terme il y a 3 jours (72 heures), est jaune. La mère allaite.",
     consignes: ["Mener l'interrogatoire", 'Énoncer les examens', 'Expliquer la prise en charge à la mère'], interdit: [],
     patient: {
@@ -327,7 +327,7 @@ export default [
     pieges: ['Banaliser', 'Oublier le résidu', 'Prescrire un anticholinergique sans réfléchir'],
   },
   {
-    spe: 'Gériatrie', titre: 'Je veux rentrer chez moi', sdd: [355, 31], items: [133, 130], dom: ['Stratégie pertinente de prise en charge', 'Information / éducation'], ps: true,
+    spe: 'Gériatrie', titre: 'Je veux rentrer chez moi', sdd: [355, 31], items: [133, 130], dom: ['Stratégie pertinente de prise en charge', 'Éducation / prévention'], ps: true,
     contexte: "Vous êtes interne en médecine. M. Marcel D., 88 ans, hospitalisé 10 jours pour une pneumonie, va mieux. Il veut rentrer chez lui. Il vit seul au 2e étage sans ascenseur.",
     consignes: ['Évaluer l\'autonomie avec le patient', 'Organiser la sortie', 'Préparer les transmissions'], interdit: [],
     patient: {
@@ -349,7 +349,7 @@ export default [
 
   // --- Soins palliatifs ---
   {
-    spe: 'Soins palliatifs', titre: 'Arrêter la chimiothérapie', sdd: [337, 327], items: [139, 295], dom: ['Annonce / information', 'Stratégie pertinente de prise en charge'], ps: true,
+    spe: 'Soins palliatifs', titre: 'Arrêter la chimiothérapie', sdd: [337, 327], items: [139, 295], dom: ['Annonce', 'Stratégie pertinente de prise en charge'], ps: true,
     contexte: "Vous êtes interne en oncologie. M. Philippe R., 64 ans, a un cancer du pancréas métastatique qui progresse après deux lignes de chimiothérapie. La réunion de concertation a conclu qu'une nouvelle chimiothérapie n'apporterait pas de bénéfice. Vous le recevez.",
     consignes: ['Annoncer l\'arrêt de la chimiothérapie', 'Présenter la suite de la prise en charge'], interdit: ['Ne pas donner de délai de survie chiffré'],
     patient: {
@@ -369,7 +369,7 @@ export default [
     pieges: ['Donner un délai précis', 'Parler d\'« arrêt des soins »', 'Oublier la personne de confiance'],
   },
   {
-    spe: 'Soins palliatifs', titre: 'Écrire ce que je veux pour la fin', sdd: [337], items: [140, 7], dom: ['Information / éducation', 'Annonce / information'], ps: true,
+    spe: 'Soins palliatifs', titre: 'Écrire ce que je veux pour la fin', sdd: [337], items: [140, 7], dom: ['Éducation / prévention', 'Annonce'], ps: true,
     contexte: "Vous êtes médecin généraliste. Mme Agnès F., 61 ans, a une sclérose latérale amyotrophique diagnostiquée il y a un an. Elle veut « mettre par écrit ce qu'elle veut » pour la suite.",
     consignes: ['Expliquer les directives anticipées et la personne de confiance', 'Aider la patiente à exprimer ses souhaits'], interdit: [],
     patient: {
@@ -389,7 +389,7 @@ export default [
     pieges: ['Dire que les directives ne sont que des souhaits', 'Confondre personne de confiance et famille', 'Oublier qu\'on peut changer d\'avis'],
   },
   {
-    spe: 'Soins palliatifs', titre: 'Il respire mal et fait du bruit', sdd: [162, 337], items: [141, 140], dom: ['Stratégie pertinente de prise en charge', 'Information / éducation'], ps: true,
+    spe: 'Soins palliatifs', titre: 'Il respire mal et fait du bruit', sdd: [162, 337], items: [141, 140], dom: ['Stratégie pertinente de prise en charge', 'Éducation / prévention'], ps: true,
     contexte: "Vous êtes interne en unité de soins palliatifs. Mme Danielle V. vous appelle : son mari, 79 ans, en fin de vie d'un cancer du poumon, ne répond plus et respire « avec un bruit de gargouillis ».",
     consignes: ['Évaluer la situation avec l\'épouse', 'Proposer la prise en charge', 'Accompagner l\'épouse'], interdit: [],
     patient: {
@@ -409,7 +409,7 @@ export default [
     pieges: ['Augmenter la perfusion', 'Aspirer sans cesse', 'Ne pas parler à l\'épouse'],
   },
   {
-    spe: 'Soins palliatifs', titre: 'Aidez-moi à en finir', sdd: [337, 309], items: [140, 1], dom: ['Entretien / interrogatoire', 'Annonce / information'], ps: true,
+    spe: 'Soins palliatifs', titre: 'Aidez-moi à en finir', sdd: [337, 309], items: [140, 1], dom: ['Entretien / interrogatoire', 'Annonce'], ps: true,
     contexte: "Vous êtes médecin généraliste. M. Serge T., 71 ans, a un cancer de la prostate avec métastases osseuses. Il vous dit : « Docteur, je veux que vous m'aidiez à mourir. »",
     consignes: ['Explorer la demande', 'Répondre au patient'], interdit: [],
     patient: {
@@ -448,7 +448,7 @@ export default [
     pieges: ['Hospitaliser contre son souhait', 'Donner un prokinétique', 'Oublier le fécalome'],
   },
   {
-    spe: 'Soins palliatifs', titre: 'Vous allez le laisser mourir de faim', sdd: [337, 330], items: [140, 141], dom: ['Information / éducation', 'Annonce / information'], ps: true,
+    spe: 'Soins palliatifs', titre: 'Vous allez le laisser mourir de faim', sdd: [337, 330], items: [140, 141], dom: ['Éducation / prévention', 'Annonce'], ps: true,
     contexte: "Vous êtes interne en médecine. M. Louis P., 87 ans, en phase terminale d'une démence évoluée, ne s'alimente plus. L'équipe a décidé collégialement de ne pas poser de sonde. Sa fille, Mme Anne P., est en colère.",
     consignes: ["Mener l'entretien avec la fille", 'Expliquer la décision'], interdit: [],
     patient: {
@@ -507,7 +507,7 @@ export default [
     pieges: ['Sédater sans chercher de cause', 'Oublier le globe', 'Augmenter la morphine'],
   },
   {
-    spe: 'Soins palliatifs', titre: 'Constater un décès à domicile', sdd: [237], items: [13, 14], dom: ['Stratégie pertinente de prise en charge', 'Annonce / information'], ps: true,
+    spe: 'Soins palliatifs', titre: 'Constater un décès à domicile', sdd: [237], items: [13, 14], dom: ['Stratégie pertinente de prise en charge', 'Annonce'], ps: true,
     contexte: "Vous êtes médecin de garde. Mme Colette N. vous appelle à 3 h du matin : son mari, 81 ans, suivi en HAD pour un cancer en soins palliatifs, ne respire plus.",
     consignes: ['Constater le décès', 'Rédiger le certificat de décès (énoncer)', 'Accompagner l\'épouse'], interdit: [],
     patient: {
