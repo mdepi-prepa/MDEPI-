@@ -12,6 +12,7 @@ import { enTete, vide } from './commun.js';
 import { MATIERES_ECOS, STATIONS, stationsDeMatiere, trouverStation, stationsDeSdd } from '../data/ecos/index.js';
 import { SDD, FAMILLES_SDD } from '../data/ecos/sdd.js';
 import { FICHES_SDD } from '../data/ecos/fiches-sdd.js';
+import { ficheRecap, stationsCiblees } from '../data/ecos/recap.js';
 
 const CLE = 'mdepi-ecos-v1';
 const DUREE_MIN = 8;
@@ -259,7 +260,7 @@ export function vueEcosStation(app, { id }) {
 export function vueEcosSdd(app) {
   const ligne = ([n, titre, , items]) => {
     const nb = stationsDeSdd(n).length;
-    const fiche = !!FICHES_SDD[n];
+    const fiche = !!FICHES_SDD[n] || nb > 0;
     return html`<a class="ligne-doc ligne-ecos" href="#/ecos/sdd/${n}" data-cherche="${sansAccents(`${n} ${titre} ${items.join(' ')}`)}">
       <span class="num-item">${n}</span>
       <span class="ligne-ecos-corps"><span class="ligne-ecos-titre">${titre}</span>
@@ -321,8 +322,10 @@ export function vueEcosSddFiche(app, { n }) {
   const x = sdd(n);
   if (!x) return { html: html`<div class="page">${enTete('SDD', null, '#/ecos/sdd')}${vide('Situation introuvable.')}</div>` };
   const [num, titre, famille, items, lien] = x;
-  const stations = stationsDeSdd(num);
-  const fiche = FICHES_SDD[num];
+  const stations = stationsCiblees(num);
+  const main = FICHES_SDD[num];
+  const recap = main ? null : ficheRecap(num);
+  const fiche = main || (recap && { station: recap.principale.contexte, blocs: recap.blocs });
   const bloc = ([t, type, l]) => html`<div class="carte pile-petite${type === 'alerte' ? ' encart-alerte' : ''}">
     <h3 class="titre-bloc-ecos">${t}</h3>
     <ul class="liste-ecos">${l.map((y) => html`<li>${gras(y)}</li>`)}</ul></div>`;
@@ -343,10 +346,12 @@ export function vueEcosSddFiche(app, { n }) {
           <div class="carte liste">${stations.map((s) => html`<a class="ligne-doc ligne-ecos" href="#/ecos/station/${s.id}"><span class="ligne-ecos-corps"><span class="ligne-ecos-titre">${s.titre}</span><span class="ligne-ecos-meta">${s.spe}</span></span>${icones.chevron(16)}</a>`)}</div></section>`
         : ''}
       ${fiche
-        ? html`<section class="pile-petite"><h2 class="surtitre">FICHE MDEPI</h2>
+        ? html`<section class="pile-petite"><h2 class="surtitre">FICHE RÉCAP MDEPI</h2>
           <div class="carte encart-retenir"><p><b>Station type :</b> ${fiche.station}</p></div>
           ${fiche.blocs.map(bloc)}
-          <p class="aide">Rédaction MDEPi d'après les attendus officiels de la SDD ${num}. À relire par un enseignant.</p></section>`
+          <p class="aide">${main
+            ? `Rédaction MDEPi d'après les attendus officiels de la SDD ${num}.`
+            : `Fiche MDEPi tirée ${recap.stations > 1 ? `des stations rattachées à la SDD ${num}` : 'de la station rattachée à cette SDD'}.`} À relire par un enseignant.</p></section>`
         : !stations.length ? vide('Fiche MDEPi en préparation pour cette situation.') : ''}
       <a class="btn contour" href="${lien}" target="_blank" rel="noopener">Voir les attendus officiels sur LiSA ↗</a>
     </div>`,
