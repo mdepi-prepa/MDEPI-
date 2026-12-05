@@ -1,6 +1,7 @@
 // ECOS (demande de julien du 05/12/2026) : onglet du menu sous Entraînement,
 // avec deux sous-onglets.
-// - Entraînement : stations rangées en 4 lots de matières, à jouer en binôme
+// - Entraînement : stations rangées par matière (ordre alphabétique, sans lots
+//   depuis le 05/12/2026), à jouer en binôme
 //   (consignes du candidat, script du patient pour le binôme, grille cochée par
 //   l'examinateur, débriefing). Les cases cochées restent sur l'appareil.
 // - SDD : les 356 situations de départ officielles, avec les items en rapport,
@@ -8,7 +9,7 @@
 import { html } from '../lib/html.js';
 import { icones } from '../lib/icones.js';
 import { enTete, vide } from './commun.js';
-import { LOTS_ECOS, MATIERES_ECOS, STATIONS, stationsDeMatiere, trouverStation, stationsDeSdd } from '../data/ecos/index.js';
+import { MATIERES_ECOS, STATIONS, stationsDeMatiere, trouverStation, stationsDeSdd } from '../data/ecos/index.js';
 import { SDD, FAMILLES_SDD } from '../data/ecos/sdd.js';
 import { FICHES_SDD } from '../data/ecos/fiches-sdd.js';
 
@@ -55,7 +56,7 @@ function segmentsEcos(actif) {
   </div>`;
 }
 
-// --- Entraînement : lots et matières -------------------------------------
+// --- Entraînement : matières -------------------------------------
 
 export function vueEcos(app) {
   const progres = lireProgres();
@@ -77,12 +78,9 @@ export function vueEcos(app) {
       ${enTete('ECOS', app.profil)}
       ${segmentsEcos('entrainement')}
       <p class="aide">${STATIONS.length} stations de ${DUREE_MIN} minutes, à jouer à deux : l'un passe la station, l'autre joue le patient puis coche la grille.</p>
-      ${LOTS_ECOS.map(
-        ([lot, libelle]) => html`<section class="pile-petite">
-          <h2 class="surtitre">LOT ${lot} · ${libelle.toUpperCase()}</h2>
-          <div class="carte liste">${MATIERES_ECOS.filter((m) => m[2] === lot).map(carteMatiere)}</div>
-        </section>`
-      )}
+      <div class="carte liste">${[...MATIERES_ECOS]
+        .sort((a, b) => a[1].localeCompare(b[1], 'fr'))
+        .map(carteMatiere)}</div>
     </div>`,
   };
 }
