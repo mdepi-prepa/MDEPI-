@@ -7,6 +7,7 @@ import lot1 from './lot1.js';
 import lot2 from './lot2.js';
 import lot1a from './m-lot1a.js';
 import lot1b from './m-lot1b.js';
+import lot2a from './m-lot2a.js';
 
 export const LOTS_ECOS = [
   [1, 'Hépato-gastro · rhumato · ortho · MPR · endocrino · gynéco-obstétrique'],
@@ -60,7 +61,7 @@ function construire(listes) {
   return stations;
 }
 
-export const STATIONS = construire([lot1, lot2, lot1a, lot1b]);
+export const STATIONS = construire([lot1, lot2, lot1a, lot1b, lot2a]);
 
 export const stationsDeMatiere = (cle) => STATIONS.filter((s) => s.matiere === cle);
 export const trouverStation = (id) => STATIONS.find((s) => s.id === id) || null;
