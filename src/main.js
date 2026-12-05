@@ -24,7 +24,9 @@ import { vueAdminEpreuves } from './views/admin/epreuves.js';
 import { vueAdminLot } from './views/admin/lot.js';
 import { vuePassage, vueMaCorrection, reprendreEnvois } from './views/passage.js';
 import { vueEntrainement, vueRejouer, envoyerScoresEnAttente } from './views/entrainement.js';
-import { vueEcos, vueEcosMatiere, vueEcosStation, vueEcosSdd, vueEcosSddFiche } from './views/ecos.js';
+// ECOS : 354 stations et 356 fiches (plus d'un mégaoctet) chargées seulement
+// quand on ouvre l'onglet, pas à chaque ouverture de l'app.
+const ecos = (nom) => async (app, params) => (await import('./views/ecos.js'))[nom](app, params);
 import { arreterFiles, erreurReseau } from './lib/envoi.js';
 import { vueAdminQcm, vueAdminCorrige, vueAdminResultats, vueAdminCopie, vueAdminQroc } from './views/admin/qcm.js';
 import { vueAdminSaisie } from './views/admin/saisie.js';
@@ -47,11 +49,11 @@ const ROUTES = [
   ['entrainement', vueEntrainement],
   ['entrainement/item/:item', vueEntrainement],
   ['entrainement/:id', vueRejouer],
-  ['ecos', vueEcos],
-  ['ecos/sdd', vueEcosSdd],
-  ['ecos/sdd/:n', vueEcosSddFiche],
-  ['ecos/matiere/:cle', vueEcosMatiere],
-  ['ecos/station/:id', vueEcosStation],
+  ['ecos', ecos('vueEcos')],
+  ['ecos/sdd', ecos('vueEcosSdd')],
+  ['ecos/sdd/:n', ecos('vueEcosSddFiche')],
+  ['ecos/matiere/:cle', ecos('vueEcosMatiere')],
+  ['ecos/station/:id', ecos('vueEcosStation')],
   ['cartes', vueCartes],
   ['cartes/lisa', (app) => vueCartes(app, { onglet: 'lisa' })],
   ['fiche/:id', vueFiche],

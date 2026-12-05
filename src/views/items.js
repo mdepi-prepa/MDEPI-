@@ -148,7 +148,7 @@ export async function vueItems(app) {
     return html`<div class="ligne-item faite">
       <span class="num-item">${numeroCourt(it.numero)}</span>
       <a class="ligne-item-texte" href="${lienItem(r.cle)}"><span><span class="etape">${quoi}</span>${it.nom}</span><span class="aide">${it.matiere}</span></a>
-      ${annulable(app, r) ? html`<button class="btn lien" data-annuler="${r.cle}">Annuler</button>` : html`<span class="coche">${icones.coche(18)}</span>`}
+      ${annulable(app, r) ? html`<button class="btn lien" data-annuler="${r.cle}">Annuler</button>` : html`<span class="coche-faite">${icones.coche(18)}</span>`}
     </div>`;
   };
 

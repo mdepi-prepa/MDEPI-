@@ -759,7 +759,7 @@ body.mode-epreuve #contenu > .passage { max-width: 1100px; margin: 0 auto; }
 .ligne-item.faite .ligne-item-texte > span:first-child { color: var(--encre-3); text-decoration: line-through; }
 .ligne-item .etape { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--gris); color: var(--encre-2); margin-right: 6px; vertical-align: 1px; text-decoration: none; }
 .btn-fait { min-height: 38px; padding: 0 14px; font-size: 14px; flex: none; }
-.coche { color: var(--juste); flex: none; display: inline-flex; }
+.coche-faite { color: var(--juste); flex: none; display: inline-flex; }
 @media (hover: hover) { a.ligne-item:hover { background: #f6f9fa; } }
 .etiquettes-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .prio { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; white-space: nowrap; }

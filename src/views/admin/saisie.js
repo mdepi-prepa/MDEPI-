@@ -403,9 +403,13 @@ export async function vueAdminSaisie(app, { id }) {
         app.message(err.message, 'erreur');
       }
     });
-    window.addEventListener('beforeunload', (e) => {
+    // Fermeture de l'onglet avec une question pas enregistrée : le navigateur
+    // demande confirmation. L'écouteur part avec l'écran (changement d'adresse).
+    const avantFermeture = (e) => {
       if (modifie && document.body.contains(editeur)) e.preventDefault();
-    });
+    };
+    window.addEventListener('beforeunload', avantFermeture);
+    window.addEventListener('hashchange', () => window.removeEventListener('beforeunload', avantFermeture), { once: true });
 
     recharger().catch((err) => (zoneDossiers.innerHTML = String(html`<p class="erreur">${err.message}</p>`)));
   }
