@@ -325,7 +325,7 @@ export function vueEcosSddFiche(app, { n }) {
   const stations = stationsCiblees(num);
   const main = FICHES_SDD[num];
   const recap = main ? null : ficheRecap(num);
-  const fiche = main || (recap && { station: recap.principale.contexte, blocs: recap.blocs });
+  const fiche = main || recap;
   const bloc = ([t, type, l]) => html`<div class="carte pile-petite${type === 'alerte' ? ' encart-alerte' : ''}">
     <h3 class="titre-bloc-ecos">${t}</h3>
     <ul class="liste-ecos">${l.map((y) => html`<li>${gras(y)}</li>`)}</ul></div>`;
@@ -339,20 +339,19 @@ export function vueEcosSddFiche(app, { n }) {
       </div>
       ${items.length
         ? html`<section class="pile-petite"><h2 class="surtitre">ITEMS EN RAPPORT</h2>
-          <div class="carte liste">${items.map((i) => html`<a class="ligne-doc" href="#/entrainement/item/${i}"><span class="num-item">${i}</span><span>S'entraîner sur l'item ${i}</span>${icones.chevron(16)}</a>`)}</div></section>`
+          <div class="etiquettes">${items.map((i) => html`<a class="etiquette accent" href="#/entrainement/item/${i}" title="S'entraîner sur l'item ${i}">Item ${i}</a>`)}</div></section>`
         : ''}
+      ${fiche
+        ? html`<section class="pile-petite"><h2 class="surtitre">FICHE RÉCAP MDEPI</h2>
+          ${fiche.blocs.map(bloc)}
+          <p class="aide">${main
+            ? `Fiche générale MDEPi d'après les attendus officiels de la SDD ${num}.`
+            : `Fiche provisoire tirée des stations MDEPi de cette SDD, en attendant sa fiche générale.`} À relire par un enseignant.</p></section>`
+        : !stations.length ? vide('Fiche MDEPi en préparation pour cette situation.') : ''}
       ${stations.length
         ? html`<section class="pile-petite"><h2 class="surtitre">STATIONS MDEPI</h2>
           <div class="carte liste">${stations.map((s) => html`<a class="ligne-doc ligne-ecos" href="#/ecos/station/${s.id}"><span class="ligne-ecos-corps"><span class="ligne-ecos-titre">${s.titre}</span><span class="ligne-ecos-meta">${s.spe}</span></span>${icones.chevron(16)}</a>`)}</div></section>`
         : ''}
-      ${fiche
-        ? html`<section class="pile-petite"><h2 class="surtitre">FICHE RÉCAP MDEPI</h2>
-          <div class="carte encart-retenir"><p><b>Station type :</b> ${fiche.station}</p></div>
-          ${fiche.blocs.map(bloc)}
-          <p class="aide">${main
-            ? `Rédaction MDEPi d'après les attendus officiels de la SDD ${num}.`
-            : `Fiche MDEPi tirée ${recap.stations > 1 ? `des stations rattachées à la SDD ${num}` : 'de la station rattachée à cette SDD'}.`} À relire par un enseignant.</p></section>`
-        : !stations.length ? vide('Fiche MDEPi en préparation pour cette situation.') : ''}
       <a class="btn contour" href="${lien}" target="_blank" rel="noopener">Voir les attendus officiels sur LiSA ↗</a>
     </div>`,
   };

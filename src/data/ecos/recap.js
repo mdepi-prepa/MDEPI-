@@ -40,11 +40,10 @@ export function ficheRecap(n) {
   blocs.push([
     "L'essentiel",
     'liste',
-    st.map((s) => (st.length > 1 ? `**${s.titre}** : ${s.retenir}` : s.retenir)),
+    st.map((s) => s.retenir),
   ]);
   const reperes = uniques(st.flatMap((s) => s.demarche || []), 10);
   if (reperes.length) blocs.push(['Repères', 'liste', reperes]);
-  for (const [titre, lignes] of principale.grille) blocs.push([`Grille · ${titre}`, 'liste', lignes]);
   const comm = uniques(st.flatMap((s) => s.communication || []), 5);
   if (comm.length) blocs.push(['Communication', 'liste', comm]);
   const pieges = uniques(st.flatMap((s) => s.pieges || []), 8);

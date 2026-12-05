@@ -1,10 +1,28 @@
 // Fiches MDEPi par situation de départ (onglet ECOS › SDD). Rédaction
 // originale de Claude d'après les attendus officiels de chaque SDD (LiSA) et
 // les recommandations ; à relire par un enseignant. « ** » = gras.
+import lot1 from './fiches-1.js';
+
+// Fiche écrite au format court (fiches-N.js) → blocs affichés.
+const RUBRIQUES = [
+  ['evoquer', 'Causes à évoquer', 'liste'],
+  ['entretien', 'Entretien', 'liste'],
+  ['examen', 'Examen clinique', 'liste'],
+  ['examens', 'Examens complémentaires', 'liste'],
+  ['alerte', 'Drapeaux rouges', 'alerte'],
+  ['cat', 'Conduite à tenir', 'liste'],
+  ['dire', 'Ce que vous dites au patient', 'liste'],
+  ['pieges', 'Pièges', 'liste'],
+];
+const enBlocs = (f) => ({ blocs: RUBRIQUES.filter(([k]) => f[k]?.length).map(([k, t, type]) => [t, type, f[k]]) });
+const depuisLots = (...lots) => Object.fromEntries(lots.flatMap((l) => Object.entries(l)).map(([n, f]) => [n, enBlocs(f)]));
+
+// Fiches générales : pas de cas patient (demande de julien du 05/12/2026).
 export const FICHES_SDD = {
+  ...depuisLots(lot1),
   165: {
-    station: "Consultation de médecine générale. Mme R., 29 ans, infirmière de nuit, dit que son cœur « part à toute vitesse » par moments depuis quelques mois. Elle va bien aujourd'hui.",
     blocs: [
+      ['Causes à évoquer', 'liste', ['Tachycardie jonctionnelle (Bouveret), syndrome de Wolff-Parkinson-White', 'Extrasystoles (bénignes le plus souvent)', 'Fibrillation atriale, flutter', 'Tachycardie ventriculaire (cardiopathie, QT long, Brugada)', 'Causes générales : hyperthyroïdie, anémie, fièvre, excitants, grossesse, anxiété (diagnostic d\'élimination)']],
       ['Entretien', 'liste', ['Décrire une crise : début et fin brutaux ou progressifs, durée, fréquence', 'Faire taper le rythme sur la table : régulier ou irrégulier', 'Circonstances : repos ou effort, café, alcool, boissons énergisantes, tabac, drogues, manque de sommeil', "Ce qui arrête la crise ; envie d'uriner juste après", 'Signes associés : malaise, syncope, douleur thoracique, essoufflement', 'Antécédents, traitements (hormones thyroïdiennes, bronchodilatateurs, médicaments qui allongent le QT), grossesse possible', 'Famille : mort subite avant 50 ans, maladie cardiaque héréditaire']],
       ['Examen', 'liste', ['Constantes : fréquence cardiaque, pression artérielle, saturation, température', 'Pouls régulier ? Auscultation cardiaque (souffle) et pulmonaire', "Signes d'insuffisance cardiaque ; palpation de la thyroïde ; pâleur"]],
       ['Examens', 'liste', ['**ECG 12 dérivations** au cabinet : pré-excitation (PR court, onde delta), QT long, aspect de Brugada, bloc', 'Biologie : TSH, NFS, ionogramme avec potassium et magnésium, ± βhCG', "Enregistrer une crise : Holter 24-72 h si crises fréquentes, enregistreur d'événements si rares", "Échographie cardiaque si souffle, ECG anormal ou cardiopathie suspectée ; épreuve d'effort si crises à l'effort"]],
